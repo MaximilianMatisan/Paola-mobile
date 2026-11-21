@@ -170,7 +170,7 @@ class _LegendItem extends StatelessWidget {
 
 /// [sessions] newest first, under a label per calendar day. Shows [empty]
 /// if there are none.
-class SessionDayList extends StatelessWidget {
+class SessionDayList extends StatefulWidget {
   final List<FocusSession> sessions;
   final String empty;
 
@@ -179,6 +179,13 @@ class SessionDayList extends StatelessWidget {
     required this.sessions,
     required this.empty,
   });
+
+  @override
+  State<SessionDayList> createState() => _SessionDayListState();
+}
+
+class _SessionDayListState extends State<SessionDayList> {
+  final _toggled = <DateTime, bool>{};
 
   String _dayLabel(BuildContext context, DateTime day) {
     final diff = _day(DateTime.now()).difference(day).inDays;
@@ -190,36 +197,109 @@ class SessionDayList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (sessions.isEmpty) {
+    if (widget.sessions.isEmpty) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 24),
         child: Text(
-          empty,
+          widget.empty,
           style: TextStyle(fontSize: 15, color: context.colors.textSecondary),
         ),
       );
     }
-    final sorted = [...sessions]..sort((a, b) => b.start.compareTo(a.start));
+    final sorted = [...widget.sessions]
+      ..sort((a, b) => b.start.compareTo(a.start));
     final groups = <DateTime, List<FocusSession>>{};
     for (final s in sorted) {
       groups.putIfAbsent(_day(s.start), () => []).add(s);
     }
+    final newest = groups.keys.first;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final MapEntry(key: day, value: daySessions)
-            in groups.entries) ...[
-          const SizedBox(height: 20),
-          GroupLabel(_dayLabel(context, day)),
-          for (final s in daySessions)
-            _SessionRow(
-              title: formatSessionDuration(s.duration),
-              meta:
-                  '${s.pomodoro ? context.t.pomodoro : context.t.stopwatch}, ${_clock(s.start)}',
-              session: s,
-              onDelete: () => deleteSessionWithConfirmation(context, s),
+        for (final MapEntry(key: day, value: daySessions) in groups.entries)
+          _DayGroup(
+            label: _dayLabel(context, day),
+            sessions: daySessions,
+            open: _toggled[day] ?? day == newest,
+            onToggle: (open) => setState(() => _toggled[day] = open),
+          ),
+      ],
+    );
+  }
+}
+
+class _DayGroup extends StatelessWidget {
+  static const _gapAbove = 12.0;
+  static const _headerPadding = 8.0;
+  static const _chevronSize = 20.0;
+  static const _animation = Duration(milliseconds: 200);
+
+  final String label;
+  final List<FocusSession> sessions;
+  final bool open;
+  final ValueChanged<bool> onToggle;
+
+  const _DayGroup({
+    required this.label,
+    required this.sessions,
+    required this.open,
+    required this.onToggle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final total = sessions.fold(Duration.zero, (sum, s) => sum + s.duration);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: _gapAbove),
+        InkWell(
+          onTap: () => onToggle(!open),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: _headerPadding),
+            child: Row(
+              children: [
+                Expanded(child: GroupLabel(label)),
+                Text(
+                  formatSessionDuration(total),
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: context.colors.textSecondary,
+                  ),
+                ),
+                AnimatedRotation(
+                  turns: open ? 0.5 : 0,
+                  duration: _animation,
+                  child: Icon(
+                    Icons.expand_more,
+                    size: _chevronSize,
+                    color: context.colors.textSecondary,
+                  ),
+                ),
+              ],
             ),
-        ],
+          ),
+        ),
+        AnimatedSize(
+          duration: _animation,
+          alignment: Alignment.topCenter,
+          child: open
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final s in sessions)
+                      _SessionRow(
+                        title: formatSessionDuration(s.duration),
+                        meta:
+                            '${s.pomodoro ? context.t.pomodoro : context.t.stopwatch}, ${_clock(s.start)}',
+                        session: s,
+                        onDelete: () =>
+                            deleteSessionWithConfirmation(context, s),
+                      ),
+                  ],
+                )
+              : const SizedBox(width: double.infinity),
+        ),
       ],
     );
   }
