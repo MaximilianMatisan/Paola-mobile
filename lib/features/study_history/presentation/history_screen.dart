@@ -1,4 +1,5 @@
-// Analysis tab: the chart of this week's study time, then the current
+// Analysis tab: the chart of this week's study time (swipe right for last
+// week), then the current
 // exercise sheet with its tasks and the sessions recorded in its week, then
 // a menu of all sheets that opens each sheet's own page (sheet_screen.dart).
 // Which sessions belong to a sheet follows from the sheet's date range
@@ -19,7 +20,7 @@ import 'package:paola_mobile/features/study_history/models/exercise_sheet.dart';
 import 'package:paola_mobile/features/study_history/presentation/sheet_screen.dart';
 import 'package:paola_mobile/features/study_history/presentation/widgets/session_list.dart';
 import 'package:paola_mobile/features/study_history/presentation/widgets/sheet_menu.dart';
-import 'package:paola_mobile/features/study_history/presentation/widgets/week_chart.dart';
+import 'package:paola_mobile/features/study_history/presentation/widgets/week_overview.dart';
 import 'package:paola_mobile/features/timer/models/focus_session.dart';
 
 class HistoryScreen extends StatefulWidget {
@@ -91,13 +92,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
     if (mounted) setState(() => _sheets = sheets);
   }
 
-  List<FocusSession> get _thisWeek {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final monday = today.subtract(Duration(days: today.weekday - 1));
-    return _sessions.where((s) => !s.start.isBefore(monday)).toList();
-  }
-
   void _openSheet(ExerciseSheet? sheet) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -151,14 +145,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 ],
               ),
               const SizedBox(height: 20),
-              GroupLabel(context.t.thisWeek),
-              const SizedBox(height: 8),
-              WeekChart(sessions: _sessions),
-              const SizedBox(height: 20),
-              SessionStatsRow(
-                totalLabel: context.t.thisWeek,
-                sessions: _thisWeek,
-              ),
+              WeekOverview(sessions: _sessions),
               const SizedBox(height: 16),
               const Hairline(),
               const SizedBox(height: 20),

@@ -169,6 +169,7 @@ abstract class Translations {
 
   // ---------- History - features/study_history/presentation ----------
   String get thisWeek;
+  String get lastWeek;
   String get sessions;
   String get pickedUp;
   String get paused;
@@ -437,6 +438,7 @@ class TranslationsDe extends Translations {
 
   // ---------- Verlauf ----------
   final thisWeek = 'Diese Woche';
+  final lastWeek = 'Letzte Woche';
   final sessions = 'Sitzungen';
   final pickedUp = 'Handy aufgehoben';
   final paused = 'Pausiert';
@@ -580,7 +582,7 @@ class TranslationsDe extends Translations {
   final helpHistoryIntro = 'Deine gespeicherten Lernsitzungen.';
   final helpHistoryBullets = const [
     'Bist du in mehreren Kursen, wählst du oben rechts den Kurs. Gezeigt werden seine Übungsblätter und die Sitzungen, die du in ihm aufgezeichnet hast.',
-    'Das Diagramm zeigt deine Lernzeit pro Tag in dieser Woche. Die roten Teile sind die Zeitabschnitte, wo das Handy aufgehoben wurde. Darunter die Gesamtzeit, Anzahl der Sitzungen und wie oft das Handy insgesamt aufgehoben wurde.',
+    'Das Diagramm zeigt deine Lernzeit pro Tag in dieser Woche. Die roten Teile sind die Zeitabschnitte, wo das Handy aufgehoben wurde. Darunter die Gesamtzeit, Anzahl der Sitzungen und wie oft das Handy insgesamt aufgehoben wurde. Nach rechts wischen zeigt die letzte Woche.',
     'Darunter das aktuelle Übungsblatt mit seinen Aufgaben und den Sitzungen aus seiner Woche.',
     'Im Menü „Übungsblätter“ öffnet ein Tipp die Seite eines Blatts. Frühere Blätter sind grau, kommende sind gesperrt.',
     'Jede Sitzung hat eine Zeitleiste: grün, solange das Handy still lag, rot, wenn es aufgehoben wurde, grau für Pausen.',
@@ -760,6 +762,7 @@ class TranslationsEn extends Translations {
 
   // ---------- History ----------
   final thisWeek = 'This week';
+  final lastWeek = 'Last week';
   final sessions = 'Sessions';
   final pickedUp = 'Picked up';
   final paused = 'Paused';
@@ -900,7 +903,7 @@ class TranslationsEn extends Translations {
   final helpHistoryIntro = 'Your saved study sessions.';
   final helpHistoryBullets = const [
     'If you are in several courses, pick the course in the top right. Its exercise sheets and the sessions you recorded in it are shown.',
-    'The chart shows your study time per day this week; below it the total time, number of sessions and how often the phone was picked up.',
+    'The chart shows your study time per day this week; below it the total time, number of sessions and how often the phone was picked up. Swipe right to see last week.',
     'Below that the current exercise sheet with its tasks and the sessions from its week.',
     'In the "Exercise sheets" menu, tap a sheet to open its page. Earlier sheets are grey, upcoming ones are locked.',
     'Each session has a timeline: green while the phone lay still, red when it was picked up, grey for pauses.',
