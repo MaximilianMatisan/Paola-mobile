@@ -174,6 +174,7 @@ abstract class Translations {
   String get lastWeek;
   String get sessions;
   String get pickedUp;
+  String get syncData;
   String get paused;
   String loadSessionsFailed(Object error);
   String get noSessions;
@@ -427,6 +428,7 @@ class TranslationsDe extends Translations {
   final lastWeek = 'Letzte Woche';
   final sessions = 'Sitzungen';
   final pickedUp = 'Handy aufgehoben';
+  final syncData = 'Synchronisiere Daten mit Webapp';
   final paused = 'Pausiert';
   String loadSessionsFailed(Object error) =>
       'Sitzungen konnten nicht geladen werden: $error';
@@ -725,6 +727,7 @@ class TranslationsEn extends Translations {
   final lastWeek = 'Last week';
   final sessions = 'Sessions';
   final pickedUp = 'Picked up';
+  final syncData = 'Synchronize with data on web-app';
   final paused = 'Paused';
   String loadSessionsFailed(Object error) => 'Could not load sessions: $error';
   final noSessions = 'No sessions yet. Finished timers show up here.';
