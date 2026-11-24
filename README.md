@@ -1,56 +1,64 @@
-# Paola mobile
+# Paola Mobile
 
-## TODO
-
-* [ ] quelle von daten wissen -> sources tabelle oder ähnliches, erweiterbar
-* [ ] `focus_period` verbinden mit `study_log`
-* [ ] offline funktionalität anschauen
-  * [ ] SSO
-  * [ ] login seite -> password ändern button, schickt email an armin, manuell zurückgesetzt
-  * [x] "sync mit web applikation" option in einstellungen
-    * [ ] datenschutz
-  * [ ] qr code wie bei whatsapp zum sync
-* [x] translations
-* [ ] ob es nachtrag ist oder nicht in study log schreiben
-  * [ ] zeitverteilung usw. nachtragen können
-  * [ ] ablenkung auf aufgaben beziehen
-* [ ] kurs auswählen können, in einstellungen und auf timer seite, kurs nachträglich ändern können
-* [ ] statt home analysen
-* [ ] pomodoro vs stopwatch als default preference
-* [ ] über zeitstrahle balkenstiagramm aktuelle woche
-* [x] auf timer tippen können zum starten/pause
-* [ ] 5 sekunden extra die nicht angezeigt werden
-* [ ] benachrichtungen einstellungen
-* [ ] charts merge into the main branch
-* [ ] beim wieder hinlegen evtl. ohne nahcfragen wieder starten
-* [x] pomodoro weiterlaufen lassen wenn seite verlassen mit warnung
-* [ ] max mean min picked up times
-* [x] option um zeit nicht sehen zu müssen -> gamifikation, irgendwas anderes z.B. drei punkte
-  * [ ] serverseitig persistieren wenn gitlab wieder geht
-  * [x] richtige darstellung in live activity notification
-* [x] irgendwann erinnern wenn timer nicht angehalten -> nach 4h
-
-
-* [ ] zeiten nachtragen nicht nötig in mobile version
-* [x] aha moment als stern pro aufgabe in popup nach timer
-* [ ] aufgaben rein wie bei mathe vorkurs -> anhand der aktuellen KW herleiten welche aufgabe
-  * [ ] übersicht mit aktuelles blatt und aufgaben, drunter die vergangenen, wie bei https://studie.tel.ifi.lmu.de/dsb/self_assessment/sheet/23 aber drei abschnitte in drei seiten
-* [x] hilfe button auf jeder seite
-* [x] kontakt button
-
-----
-### 16.11.
-* [x] wechsel automatisch zu analyse tab nach timer tracking
-* [x] stopwatch als default auswahl auf timer screen
-* [ ] sync button für timer daten
-* [ ] Bewegungsdaten erheben wenn flutter app inaktiv
-* [x] alle daten die nicht von heute sind einklappen
-* [x] durchskippen zur letzten woche auf analyse tab möglich
-* [x] daten zu tatsächlichen angegebenen anzeigen
-  * [ ] ggf. statistiken dazu
+Die Flutter-App (iOS und Android) zu [PAOLA](https://www.tel.ifi.lmu.de/software/paola/index.html).
+Studierende messen damit ihre Lernzeit und reflektieren, wie das Lernen lief.
+Die App funktioniert ohne Konto. Eine Verbindung zur Paola-Web-App ist optional.
 
 ## Funktionen
 
-### offline
-  - Lokal (`lib/core/data/local_database.dart` mit sqflite), format wie in focus_period table.
-  - kein login und kein sync, außer webapp wird in settings verbunden
+- **Timer** mit drei Modi: Stoppuhr (Standard), Pomodoro und Flowtime. Wird das
+  Handy hochgenommen, erkennt der Bewegungssensor das und pausiert den Timer.
+  Die laufende Zeit lässt sich ausblenden. Auf iOS läuft der Timer als Live
+  Activity weiter, auf Android als Benachrichtigung.
+- **Reflexion** nach jeder Sitzung: Was wurde gemacht, wie lief es, und wie
+  verteilt sich die Zeit auf die einzelnen Aktivitäten?
+- **Verlauf und Analyse:** Wochenübersicht mit Diagramm, Sitzungen pro Tag und
+  Übungsblätter eines Kurses.
+- **Kurse**, denen man mit einem Kurscode beitritt.
+- **Einstellungen:** die Web-App verbinden, Sprache (Deutsch/Englisch) und
+  Dark Mode.
+
+## Setup
+
+Voraussetzungen: Flutter 3.47 (Dart ^3.12.2). Für iOS braucht es Xcode, für
+Android das Android SDK und Java 17.
+
+```bash
+cp .env.example .env
+```
+
+```bash
+flutter pub get
+```
+
+```bash
+flutter run
+```
+
+
+| Variable        | Bedeutung                                                                                                                                                                     |
+|-----------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `API_URL`       | Server der Paola-Web-App, ohne den Pfad `/paola`.  |
+| `CONTACT_EMAIL` | Empfänger des Kontakt-Buttons. Bleibt sie leer, wird der Button ausgeblendet.                                                                                                 |
+
+### Tests
+
+```bash
+flutter test
+```
+
+## Projektstruktur
+
+```
+lib/
+  core/        Datenbank, Netzwerk, Übersetzungen, Navigation, Theme
+  features/
+    auth/           Login und Registrierung für die Web-App
+    courses/        Kurse 
+    timer/          Timer, Bewegungssensor, Reflexion, Live Activity
+    study_history/  Verlauf, Wochendiagramm, Übungsblätter
+    settings/       Einstellungen
+ios/           Live Activity (Swift)
+```
+
+Offene Punkte stehen in [TODO.md](TODO.md).
