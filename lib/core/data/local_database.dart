@@ -1,22 +1,28 @@
 // The app's own database (SQLite on the device). Every timer session is
 // stored here first, so the app works without the web app and offline.
 //
-// Each row remembers whether the web app has it (`on_server`) and whether it
+// Each row remembers whether the web app has it (`server_id`) and whether it
 // has changes the web app doesn't know yet (`pending`). A deleted session the
 // web app has is only marked (`deleted`) until the sync has removed it there
 // too; sessions the web app never had are removed at once.
 //
 // focus_sessions:
-//   session_start  ms since epoch, identifies the session
-//   is_pomodoro    0/1
-//   periods        JSON list of {start, end, picked_up}
-//   reflection     JSON list of {activity, rating, seconds} or NULL
-//   on_server      0/1, the web app has (a version of) this session
-//   pending        0/1, changed here and not yet sent to the web app
-//   deleted        0/1, deleted here, still to be deleted on the web app
-//   course_id      course the user picked after the session, NULL = none;
-//                  optional, only on the device (focus_period has no course)
-//   course_id      course selected when it was recorded, NULL = none
+//   session_start      ms since epoch, identifies the session on the device
+//   client_session_id  UUID given when the session is first saved here; the
+//                      web app's study_log keys the app's sessions by it.
+//                      NULL for sessions that come from the web app.
+//   server_id          id of the session's study_log row, NULL while the web
+//                      app doesn't have it
+//   timer_mode         stopwatch / pomodoro / flowtime
+//   periods            JSON list of {start, end, picked_up}
+//   reflection         JSON list of {activity, rating, seconds} or NULL
+//   pending            0/1, changed here and not yet sent to the web app
+//   deleted            0/1, deleted here, still to be deleted on the web app
+//   course_id          course the user picked after the session, NULL = none;
+//                      optional
+//
+// focus_sessions has no migrations yet: after a change of its schema the app
+// is reinstalled.
 //
 // course and course_activation_code have the web app's names and columns
 // (see its init-db.sql), so rows can be copied from there into
@@ -40,6 +46,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:paola_mobile/core/data/sql_seed.dart';
 import 'package:paola_mobile/core/util/constants.dart';
+import 'package:paola_mobile/core/util/session_id.dart';
 import 'package:paola_mobile/features/courses/models/course.dart';
 import 'package:paola_mobile/features/timer/models/focus_session.dart';
 import 'package:path/path.dart' as p;
@@ -59,11 +66,12 @@ class LocalDatabase {
       '''
     CREATE TABLE $_sessions (
       session_start INTEGER PRIMARY KEY,
-      is_pomodoro INTEGER NOT NULL,
+      client_session_id TEXT UNIQUE,
+      server_id INTEGER UNIQUE,
+      timer_mode TEXT NOT NULL,
       periods TEXT NOT NULL,
       reflection TEXT,
       had_aha_moment INTEGER NOT NULL DEFAULT 0,
-      on_server INTEGER NOT NULL DEFAULT 0,
       pending INTEGER NOT NULL DEFAULT 1,
       deleted INTEGER NOT NULL DEFAULT 0,
       course_id INTEGER
@@ -169,7 +177,8 @@ class LocalDatabase {
 
   static Map<String, Object?> _toRow(FocusSession s) => {
     'session_start': s.start.millisecondsSinceEpoch,
-    'is_pomodoro': s.pomodoro ? 1 : 0,
+    'client_session_id': s.clientSessionId,
+    'timer_mode': s.mode.name,
     'periods': jsonEncode([for (final p in s.periods) p.toJson()]),
     'reflection': switch (s.reflection) {
       final r? => jsonEncode([for (final a in r) a.toJson()]),
@@ -182,7 +191,8 @@ class LocalDatabase {
   static FocusSession _fromRow(Map<String, Object?> row) =>
       FocusSession.fromJson({
         'session_start': row['session_start'],
-        'is_pomodoro': row['is_pomodoro'] == 1,
+        'client_session_id': row['client_session_id'],
+        'timer_mode': row['timer_mode'],
         'periods': jsonDecode(row['periods'] as String),
         'reflection': switch (row['reflection']) {
           final String r => jsonDecode(r),
@@ -193,18 +203,25 @@ class LocalDatabase {
 
   /// Stores [session], replacing one with the same start, and marks it to be
   /// sent to the web app. A session without a course keeps the course the
-  /// stored one has (e.g. when it comes back from the web app).
+  /// stored one has (e.g. when it comes back from the web app), one without
+  /// a client_session_id keeps the stored one or, if new, gets one.
   Future<void> saveSession(FocusSession session) async {
     final row = _toRow(session);
     await _open.transaction((txn) async {
       final updated = await txn.update(
         _sessions,
-        {...row, 'pending': 1, 'deleted': 0}
-          ..removeWhere((k, v) => k == 'course_id' && v == null),
+        {...row, 'pending': 1, 'deleted': 0}..removeWhere(
+          (k, v) => (k == 'course_id' || k == 'client_session_id') && v == null,
+        ),
         where: 'session_start = ?',
         whereArgs: [row['session_start']],
       );
-      if (updated == 0) await txn.insert(_sessions, row);
+      if (updated == 0) {
+        await txn.insert(_sessions, {
+          ...row,
+          'client_session_id': session.clientSessionId ?? newSessionId(),
+        });
+      }
     });
     sessionsChanged.value++;
   }
@@ -226,7 +243,7 @@ class LocalDatabase {
     await _open.transaction((txn) async {
       await txn.delete(
         _sessions,
-        where: 'session_start = ? AND on_server = 0',
+        where: 'session_start = ? AND server_id IS NULL',
         whereArgs: [start],
       );
       await txn.update(
