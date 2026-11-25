@@ -13,6 +13,8 @@
 //   POST /api/auth/login    {username, password} -> Set-Cookie (AuthApi)
 //   GET  /api/user/get      -> { user: {...} }
 //   GET  /api/study_log/byOwner -> { logs: [{start, duration, ...}] }
+//   GET  /api/study_log/mine -> { sessions: [{id, client_session_id, start, ..., interruptions, reflection}] }
+//   POST /api/study_log/save {client_session_id, sheet_id, start, end, duration, timer_mode, ...} -> { id }
 //   POST /api/user/update   {id, nickname}
 //   GET  /api/user/preferences -> { preferences: {dark_mode, language, ...} }
 //   POST /api/user/preferences {all preference flags}
@@ -35,6 +37,7 @@ import 'package:paola_mobile/core/l10n/app_language.dart';
 import 'package:paola_mobile/core/l10n/translations.dart';
 import 'package:paola_mobile/core/network/api_client.dart';
 import 'package:paola_mobile/core/network/api_exception.dart';
+import 'package:paola_mobile/features/study_history/models/study_log.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class AppUser {
@@ -49,7 +52,7 @@ class AppUser {
   );
 }
 
-class PaolaApi {
+class PaolaApi implements StudyLogRemote {
   PaolaApi._();
   static final PaolaApi instance = PaolaApi._();
 
@@ -295,6 +298,25 @@ class PaolaApi {
         message: body['error']?.toString() ?? AppLanguage.t.errorDeletionFailed,
       );
     }
+  }
+
+  /// All study sessions of the user, from the web timer and from this app.
+  /// see /api/study_log/mine of paola web app
+  @override
+  Future<List<StudyLog>> studyLogs() async {
+    final body = await _get('/api/study_log/mine');
+    return [
+      for (final s in body['sessions'] as List)
+        StudyLog.fromJson(Map<String, dynamic>.from(s as Map)),
+    ];
+  }
+
+  /// Creates [log] or updates it by its client session id; returns the id
+  /// of its study_log row. see /api/study_log/save of paola web app
+  @override
+  Future<int> saveStudyLog(StudyLog log) async {
+    final body = await _post('/api/study_log/save', log.toSaveJson());
+    return (body['id'] as num).toInt();
   }
 
   /// All courses the user is a member of, in any role, as the web app
