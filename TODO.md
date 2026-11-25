@@ -1,7 +1,7 @@
 # TODO
 
 * [ ] quelle von daten wissen -> sources tabelle oder ähnliches, erweiterbar
-* [ ] `focus_period` verbinden mit `study_log`
+* [ ] Timer-Sitzungen mit `study_log` der Web-App synchronisieren (`/api/study_log/save` und `/mine`)
 * [ ] offline funktionalität anschauen
   * [ ] SSO
   * [ ] login seite -> password ändern button, schickt email an armin, manuell zurückgesetzt
