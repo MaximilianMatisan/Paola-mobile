@@ -1,5 +1,4 @@
-// A recorded timer session, the same shape as the web app's focus_period
-// table. Stored locally (core/data/local_database.dart) and later synced.
+// A recorded timer session. Stored locally (core/data/local_database.dart).
 
 import 'package:paola_mobile/features/timer/models/study_activity.dart';
 
@@ -39,7 +38,6 @@ class FocusSession {
 
   /// The course selected when the session was recorded; null if none was
   /// (offline-only use, or recorded before courses existed in the app).
-  /// Only kept on the device: the web app's focus_period has no course.
   final int? courseId;
 
   FocusSession({
@@ -75,16 +73,8 @@ class FocusSession {
   Duration get duration =>
       periods.fold(Duration.zero, (sum, p) => sum + p.duration);
 
-  /// Body of the web app's /api/focus_period/create.
-  Map<String, dynamic> toJson() => {
-    'session_start': start.millisecondsSinceEpoch,
-    'is_pomodoro': pomodoro,
-    'periods': [for (final p in periods) p.toJson()],
-    if (reflection case final reflection?)
-      'reflection': [for (final r in reflection) r.toJson()],
-    if (hadAhaMoment) 'had_aha_moment': true,
-  };
-
+  /// A session from the columns of the local database
+  /// (core/data/local_database.dart), periods and reflection decoded.
   factory FocusSession.fromJson(Map<String, dynamic> json) => FocusSession(
     start: DateTime.fromMillisecondsSinceEpoch(
       (json['session_start'] as num).toInt(),

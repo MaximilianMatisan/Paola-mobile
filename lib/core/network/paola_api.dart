@@ -17,9 +17,6 @@
 //   GET  /api/user/preferences -> { preferences: {dark_mode, language, ...} }
 //   POST /api/user/preferences {all preference flags}
 //   POST /api/user/request_deletion {reasons, comment}
-//   POST /api/focus_period/create {session_start, is_pomodoro, periods, reflection}
-//   GET  /api/focus_period/byOwner -> { sessions: [{session_start, periods, reflection}] }
-//   POST /api/focus_period/delete {session_start}
 //   GET  /api/course/myCourses -> { courses: [{id, title, role, joined_at, ...}] }
 //   POST /api/course/join {code} -> {success, courseId, role}
 //
@@ -38,7 +35,6 @@ import 'package:paola_mobile/core/l10n/app_language.dart';
 import 'package:paola_mobile/core/l10n/translations.dart';
 import 'package:paola_mobile/core/network/api_client.dart';
 import 'package:paola_mobile/core/network/api_exception.dart';
-import 'package:paola_mobile/features/timer/models/focus_session.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class AppUser {
@@ -299,27 +295,6 @@ class PaolaApi {
         message: body['error']?.toString() ?? AppLanguage.t.errorDeletionFailed,
       );
     }
-  }
-
-  /// see /api/focus_period/create of paola web app
-  Future<void> saveSession(FocusSession session) async {
-    await _post('/api/focus_period/create', session.toJson());
-  }
-
-  /// Recorded sessions, newest first. see /api/focus_period/byOwner
-  Future<List<FocusSession>> sessions() async {
-    final body = await _get('/api/focus_period/byOwner');
-    return [
-      for (final s in body['sessions'] as List)
-        FocusSession.fromJson(s as Map<String, dynamic>),
-    ];
-  }
-
-  /// see /api/focus_period/delete of paola web app
-  Future<void> deleteSession(FocusSession session) async {
-    await _post('/api/focus_period/delete', {
-      'session_start': session.start.millisecondsSinceEpoch,
-    });
   }
 
   /// All courses the user is a member of, in any role, as the web app

@@ -6,8 +6,8 @@
 // web app has is only marked (`deleted`) until the sync has removed it there
 // too; sessions the web app never had are removed at once.
 //
-// focus_sessions mirrors the web app's focus_period table:
-//   session_start  ms since epoch, identifies the session (also on the server)
+// focus_sessions:
+//   session_start  ms since epoch, identifies the session
 //   is_pomodoro    0/1
 //   periods        JSON list of {start, end, picked_up}
 //   reflection     JSON list of {activity, rating, seconds} or NULL
@@ -16,6 +16,7 @@
 //   deleted        0/1, deleted here, still to be deleted on the web app
 //   course_id      course the user picked after the session, NULL = none;
 //                  optional, only on the device (focus_period has no course)
+//   course_id      course selected when it was recorded, NULL = none
 //
 // course and course_activation_code have the web app's names and columns
 // (see its init-db.sql), so rows can be copied from there into
