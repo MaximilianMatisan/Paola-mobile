@@ -310,11 +310,7 @@ class TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
     final start = _sessionStart;
     _sessionStart = null;
     if (start == null || periods.isEmpty) return null;
-    return FocusSession(
-      start: start,
-      pomodoro: _mode == TimerMode.pomodoro,
-      periods: periods,
-    );
+    return FocusSession(start: start, mode: _mode, periods: periods);
   }
 
   /// Puts the current study block aside until the session is finished.
@@ -330,7 +326,7 @@ class TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
     if (_blocks.isEmpty) return null;
     final session = FocusSession(
       start: _blocks.first.start,
-      pomodoro: _mode == TimerMode.pomodoro,
+      mode: _mode,
       periods: [for (final b in _blocks) ...b.periods],
     );
     _blocks.clear();

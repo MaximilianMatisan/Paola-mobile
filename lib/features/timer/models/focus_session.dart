@@ -1,6 +1,7 @@
 // A recorded timer session. Stored locally (core/data/local_database.dart).
 
 import 'package:paola_mobile/features/timer/models/study_activity.dart';
+import 'package:paola_mobile/features/timer/models/timer_mode.dart';
 
 /// Part of a timer session in which the phone layed still or was picked up
 class FocusPeriod {
@@ -28,8 +29,13 @@ class FocusPeriod {
 /// A recorded timer session. Gaps between the periods are pauses.
 class FocusSession {
   final DateTime start;
-  final bool pomodoro;
+  final TimerMode mode;
   final List<FocusPeriod> periods;
+
+  /// ID the app gave the session when it was first saved (a UUID); the web
+  /// app recognises the session by it. Null before the first save and for
+  /// sessions that come from the web app.
+  final String? clientSessionId;
 
   /// What was done in the session; null if the user gave no reflection.
   final List<ActivityReflection>? reflection;
@@ -42,8 +48,9 @@ class FocusSession {
 
   FocusSession({
     required this.start,
-    required this.pomodoro,
+    required this.mode,
     required this.periods,
+    this.clientSessionId,
     this.reflection,
     this.hadAhaMoment = false,
     this.courseId,
@@ -54,8 +61,9 @@ class FocusSession {
     bool? hadAhaMoment,
   }) => FocusSession(
     start: start,
-    pomodoro: pomodoro,
+    mode: mode,
     periods: periods,
+    clientSessionId: clientSessionId,
     reflection: reflection,
     hadAhaMoment: hadAhaMoment ?? this.hadAhaMoment,
     courseId: courseId,
@@ -63,12 +71,15 @@ class FocusSession {
 
   FocusSession inCourse(int? courseId) => FocusSession(
     start: start,
-    pomodoro: pomodoro,
+    mode: mode,
     periods: periods,
+    clientSessionId: clientSessionId,
     reflection: reflection,
     hadAhaMoment: hadAhaMoment,
     courseId: courseId,
   );
+
+  bool get pomodoro => mode == TimerMode.pomodoro;
 
   Duration get duration =>
       periods.fold(Duration.zero, (sum, p) => sum + p.duration);
@@ -79,7 +90,9 @@ class FocusSession {
     start: DateTime.fromMillisecondsSinceEpoch(
       (json['session_start'] as num).toInt(),
     ),
-    pomodoro: json['is_pomodoro'] == true,
+    mode:
+        TimerMode.values.asNameMap()[json['timer_mode']] ?? TimerMode.stopwatch,
+    clientSessionId: json['client_session_id'] as String?,
     periods: [
       for (final p in json['periods'] as List)
         FocusPeriod.fromJson(p as Map<String, dynamic>),
