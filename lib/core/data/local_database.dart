@@ -270,6 +270,39 @@ class LocalDatabase {
         .fold<Duration>(Duration.zero, (sum, s) => sum + s.duration);
   }
 
+  // ---------- Sync with the web app (study_history/data/session_sync.dart) ----------
+
+  /// Sessions recorded here that the web app doesn't have yet, oldest first.
+  Future<List<FocusSession>> unsyncedSessions() async {
+    final rows = await _open.query(
+      _sessions,
+      where:
+          'server_id IS NULL AND deleted = 0 AND client_session_id IS NOT NULL',
+      orderBy: 'session_start',
+    );
+    return rows.map(_fromRow).toList();
+  }
+
+  /// The web app saved the session [clientSessionId] as its study_log row
+  /// [serverId].
+  Future<void> markSaved(String clientSessionId, int serverId) => _open.update(
+    _sessions,
+    {'server_id': serverId, 'pending': 0},
+    where: 'client_session_id = ?',
+    whereArgs: [clientSessionId],
+  );
+
+  /// All sheets the web app sent, of every course, without tasks. Only these
+  /// exist in its database, so only these can take a session.
+  Future<List<ExerciseSheet>> serverSheets() async {
+    final rows = await _open.query(
+      'exercise_sheet',
+      where: "source = 'server'",
+      orderBy: 'id',
+    );
+    return rows.map(ExerciseSheet.fromJson).toList();
+  }
+
   // ---------- Courses ----------
 
   /// Rows of init-courses.sql per table, written again after every fetch.
