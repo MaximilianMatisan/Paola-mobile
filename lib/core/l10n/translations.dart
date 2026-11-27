@@ -171,6 +171,7 @@ abstract class Translations {
 
   // ---------- History - features/study_history/presentation ----------
   String get thisWeek;
+  String get lastWeek;
   String get sessions;
   String get pickedUp;
   String get paused;
@@ -423,6 +424,7 @@ class TranslationsDe extends Translations {
 
   // ---------- Verlauf ----------
   final thisWeek = 'Diese Woche';
+  final lastWeek = 'Letzte Woche';
   final sessions = 'Sitzungen';
   final pickedUp = 'Handy aufgehoben';
   final paused = 'Pausiert';
@@ -547,7 +549,7 @@ class TranslationsDe extends Translations {
   final helpHistoryTitle = 'Verlauf';
   final helpHistoryIntro = 'Deine gespeicherten Lernsitzungen.';
   final helpHistoryBullets = const [
-    'Das Diagramm zeigt deine Lernzeit pro Tag in dieser Woche. Die roten Teile sind die Zeitabschnitte, wo das Handy aufgehoben wurde. Darunter die Gesamtzeit, Anzahl der Sitzungen und wie oft das Handy insgesamt aufgehoben wurde.',
+    'Das Diagramm zeigt deine Lernzeit pro Tag in dieser Woche. Die roten Teile sind die Zeitabschnitte, wo das Handy aufgehoben wurde. Darunter die Gesamtzeit, Anzahl der Sitzungen und wie oft das Handy insgesamt aufgehoben wurde. Nach rechts wischen zeigt die letzte Woche.',
     'Darunter alle Sitzungen nach Tagen. Hast du nach dem Timer einen Kurs gewählt, steht er bei der Sitzung.',
     'Jede Sitzung hat eine Zeitleiste: grün, solange das Handy still lag, rot, wenn es aufgehoben wurde, grau für Pausen.',
     'Mit dem Papierkorb lässt sich eine Sitzung löschen.',
@@ -720,6 +722,7 @@ class TranslationsEn extends Translations {
 
   // ---------- History ----------
   final thisWeek = 'This week';
+  final lastWeek = 'Last week';
   final sessions = 'Sessions';
   final pickedUp = 'Picked up';
   final paused = 'Paused';
@@ -842,7 +845,7 @@ class TranslationsEn extends Translations {
   final helpHistoryTitle = 'History';
   final helpHistoryIntro = 'Your saved study sessions.';
   final helpHistoryBullets = const [
-    'The chart shows your study time per day this week; below it the total time, number of sessions and how often the phone was picked up.',
+    'The chart shows your study time per day this week; below it the total time, number of sessions and how often the phone was picked up. Swipe right to see last week.',
     'Below that all sessions by day. If you picked a course after the timer, it is shown with the session.',
     'Each session has a timeline: green while the phone lay still, red when it was picked up, grey for pauses.',
     'Use the bin icon to delete a session.',

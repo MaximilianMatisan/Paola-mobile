@@ -1,6 +1,7 @@
-// Analysis tab: the chart of this week's study time and its totals, then all
-// recorded sessions grouped by day. Sessions show the course the user picked
-// after the timer, if any; courses don't filter anything here.
+// Analysis tab: the chart of this week's study time (swipe right for last
+// week) and its totals, then all recorded sessions grouped by day. Sessions
+// show the course the user picked after the timer, if any; courses don't
+// filter anything here.
 
 import 'package:flutter/material.dart';
 import 'package:paola_mobile/core/data/local_database.dart';
@@ -9,7 +10,7 @@ import 'package:paola_mobile/core/style/paola_theme.dart';
 import 'package:paola_mobile/core/widgets/page_help.dart';
 import 'package:paola_mobile/features/courses/data/course_repository.dart';
 import 'package:paola_mobile/features/study_history/presentation/widgets/session_list.dart';
-import 'package:paola_mobile/features/study_history/presentation/widgets/week_chart.dart';
+import 'package:paola_mobile/features/study_history/presentation/widgets/week_overview.dart';
 import 'package:paola_mobile/features/timer/models/focus_session.dart';
 
 class HistoryScreen extends StatefulWidget {
@@ -71,13 +72,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
     }
   }
 
-  List<FocusSession> get _thisWeek {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final monday = today.subtract(Duration(days: today.weekday - 1));
-    return _sessions.where((s) => !s.start.isBefore(monday)).toList();
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -103,14 +97,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
             children: [
               ScreenTitle(context.t.history, onBack: widget.onBack),
               const SizedBox(height: 20),
-              GroupLabel(context.t.thisWeek),
-              const SizedBox(height: 8),
-              WeekChart(sessions: _sessions),
-              const SizedBox(height: 20),
-              SessionStatsRow(
-                totalLabel: context.t.thisWeek,
-                sessions: _thisWeek,
-              ),
+              WeekOverview(sessions: _sessions),
               const SizedBox(height: 16),
               const Hairline(),
               const SizedBox(height: 20),

@@ -1,5 +1,6 @@
-// Horizontal bar per weekday (Monday to Sunday of the current week): green
-// for the time the phone lay still, red for the time it was picked up.
+// Horizontal bar per weekday (Monday to Sunday of the current or an earlier
+// week): green for the time the phone lay still, red for the time it was
+// picked up.
 
 import 'package:flutter/material.dart';
 import 'package:paola_mobile/core/l10n/app_language.dart';
@@ -9,15 +10,27 @@ import 'package:paola_mobile/core/style/paola_theme.dart';
 class WeekChart extends StatelessWidget {
   final List<FocusSession> sessions;
 
-  const WeekChart({super.key, required this.sessions});
+  /// 0 = this week, 1 = last week, ...
+  final int weeksAgo;
+
+  const WeekChart({super.key, required this.sessions, this.weeksAgo = 0});
 
   static DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);
+
+  static DateTime monday(int weeksAgo) {
+    final today = _day(DateTime.now());
+    final thisMonday = today.subtract(Duration(days: today.weekday - 1));
+    return DateTime(
+      thisMonday.year,
+      thisMonday.month,
+      thisMonday.day - 7 * weeksAgo,
+    );
+  }
 
   /// Focused and picked-up time per weekday, index 0 = Monday. Periods are
   /// counted on the day they started.
   List<({Duration still, Duration pickedUp})> _days() {
-    final today = _day(DateTime.now());
-    final monday = today.subtract(Duration(days: today.weekday - 1));
+    final monday = WeekChart.monday(weeksAgo);
     final still = List.filled(7, Duration.zero);
     final pickedUp = List.filled(7, Duration.zero);
     for (final s in sessions) {
@@ -48,7 +61,7 @@ class WeekChart extends StatelessWidget {
       Duration.zero,
       (max, d) => d.still + d.pickedUp > max ? d.still + d.pickedUp : max,
     );
-    final todayIndex = DateTime.now().weekday - 1;
+    final todayIndex = weeksAgo == 0 ? DateTime.now().weekday - 1 : null;
 
     return Column(
       children: [
