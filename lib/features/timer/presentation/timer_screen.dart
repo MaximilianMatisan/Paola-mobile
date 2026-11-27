@@ -1,6 +1,7 @@
 // stopwatch, pomodoro und flowtime
-// nicht zu study_log geschrieben, TODO dafür ist ein kurs, sheet und excercise nötig, evtl. neu als feature
-// stattdessen in focus_period geschrieben
+// nicht zu study_log geschrieben (dafür wären kurs, sheet und exercise nötig),
+// stattdessen in focus_period geschrieben; der kurs wird optional nach dem
+// timer im reflexions-popup gewählt
 // wenn sensoren bewegung aufnehmen, 10s countdown, bis pausiert wird
 // bewegungsphasen und pausen auf history seite einsehbar
 
@@ -13,7 +14,6 @@ import 'package:paola_mobile/core/l10n/translations.dart';
 import 'package:flutter/services.dart';
 
 import 'package:paola_mobile/core/data/local_database.dart';
-import 'package:paola_mobile/features/courses/data/course_repository.dart';
 import 'package:paola_mobile/features/timer/models/focus_session.dart';
 import 'package:paola_mobile/features/timer/services/movement_sensor.dart';
 import 'package:paola_mobile/core/style/paola_theme.dart';
@@ -199,14 +199,8 @@ class TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
     if (!mounted) return;
     switch (result.action) {
       case ReflectionAction.save:
-        _save(
-          session.withReflection(
-            result.reflection,
-            hadAhaMoment: result.hadAhaMoment,
-          ),
-        );
       case ReflectionAction.skip:
-        _save(session.withReflection(null, hadAhaMoment: result.hadAhaMoment));
+        _save(session, result);
       case ReflectionAction.discard:
       case ReflectionAction.keepStudying:
         break;
@@ -342,17 +336,25 @@ class TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
     return session;
   }
 
-  /// Saves [session] under the selected course.
-  void _save(FocusSession session) {
-    final course = CourseRepository.instance.selectedCourseId.value;
-    LocalDatabase.instance.saveSession(session.inCourse(course)).catchError((
-      Object e,
-    ) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(context.t.saveSessionFailed(e))));
-    });
+  /// Saves [session] with what the reflection popup returned: the
+  /// reflection only if it was answered, the course if one was picked.
+  void _save(FocusSession session, ReflectionResult result) {
+    final answered = result.action == ReflectionAction.save;
+    LocalDatabase.instance
+        .saveSession(
+          session
+              .withReflection(
+                answered ? result.reflection : null,
+                hadAhaMoment: result.hadAhaMoment,
+              )
+              .inCourse(result.courseId),
+        )
+        .catchError((Object e) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(context.t.saveSessionFailed(e))),
+          );
+        });
   }
 
   /// "Finish and save": holds the timer and asks for the reflection.
@@ -374,14 +376,8 @@ class TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
         setState(() {});
         return;
       case ReflectionAction.save:
-        _save(
-          session.withReflection(
-            result.reflection,
-            hadAhaMoment: result.hadAhaMoment,
-          ),
-        );
       case ReflectionAction.skip:
-        _save(session.withReflection(null, hadAhaMoment: result.hadAhaMoment));
+        _save(session, result);
       case ReflectionAction.discard:
         break;
     }

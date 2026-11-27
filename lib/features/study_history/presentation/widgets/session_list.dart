@@ -1,11 +1,12 @@
-// Building blocks for showing recorded timer sessions, used by the analysis
-// overview and the page of a single exercise sheet: stats row, colour legend
-// and the sessions grouped by day, each with its timeline.
+// Building blocks for showing recorded timer sessions on the analysis tab:
+// stats row, colour legend and the sessions grouped by day, each with its
+// timeline and, if one was picked, its course.
 
 import 'package:flutter/material.dart';
 import 'package:paola_mobile/core/data/local_database.dart';
 import 'package:paola_mobile/core/l10n/app_language.dart';
 import 'package:paola_mobile/core/style/paola_theme.dart';
+import 'package:paola_mobile/features/courses/data/course_repository.dart';
 import 'package:paola_mobile/core/widgets/delete_confirmation.dart';
 import 'package:paola_mobile/features/timer/models/focus_session.dart';
 
@@ -19,15 +20,6 @@ String formatSessionDuration(Duration d) {
   final h = d.inHours;
   final m = d.inMinutes % 60;
   return h > 0 ? '$h h ${_two(m)} min' : '$m min';
-}
-
-/// "17.11." or "17.11. – 23.11." for a sheet's date range.
-String formatDateRange(DateTime? from, DateTime? until) {
-  String short(DateTime d) => '${d.day}.${d.month}.';
-  if (from != null && until != null) return '${short(from)} – ${short(until)}';
-  if (from != null) return short(from);
-  if (until != null) return short(until);
-  return '';
 }
 
 extension SessionStats on FocusSession {
@@ -213,8 +205,11 @@ class SessionDayList extends StatelessWidget {
           for (final s in daySessions)
             _SessionRow(
               title: formatSessionDuration(s.duration),
-              meta:
-                  '${s.pomodoro ? context.t.pomodoro : context.t.stopwatch}, ${_clock(s.start)}',
+              meta: [
+                s.pomodoro ? context.t.pomodoro : context.t.stopwatch,
+                _clock(s.start),
+                ?CourseRepository.instance.find(s.courseId)?.title,
+              ].join(', '),
               session: s,
               onDelete: () => deleteSessionWithConfirmation(context, s),
             ),

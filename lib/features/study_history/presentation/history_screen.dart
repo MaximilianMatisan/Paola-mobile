@@ -1,11 +1,6 @@
-// Analysis tab: the chart of this week's study time, then the current
-// exercise sheet with its tasks and the sessions recorded in its week, then
-// a menu of all sheets that opens each sheet's own page (sheet_screen.dart).
-// Which sessions belong to a sheet follows from the sheet's date range
-// (valid_from / valid_until in the web app, one calendar week per sheet).
-// Without any sheets (web app never connected) all sessions are listed.
-// With courses, the dropdown in the header picks the course: its sheets and
-// the sessions recorded in it (or without a course) are shown.
+// Analysis tab: the chart of this week's study time and its totals, then all
+// recorded sessions grouped by day. Sessions show the course the user picked
+// after the timer, if any; courses don't filter anything here.
 
 import 'package:flutter/material.dart';
 import 'package:paola_mobile/core/data/local_database.dart';
@@ -13,12 +8,7 @@ import 'package:paola_mobile/core/l10n/app_language.dart';
 import 'package:paola_mobile/core/style/paola_theme.dart';
 import 'package:paola_mobile/core/widgets/page_help.dart';
 import 'package:paola_mobile/features/courses/data/course_repository.dart';
-import 'package:paola_mobile/features/courses/presentation/course_switcher.dart';
-import 'package:paola_mobile/features/study_history/data/sheet_repository.dart';
-import 'package:paola_mobile/features/study_history/models/exercise_sheet.dart';
-import 'package:paola_mobile/features/study_history/presentation/sheet_screen.dart';
 import 'package:paola_mobile/features/study_history/presentation/widgets/session_list.dart';
-import 'package:paola_mobile/features/study_history/presentation/widgets/sheet_menu.dart';
 import 'package:paola_mobile/features/study_history/presentation/widgets/week_chart.dart';
 import 'package:paola_mobile/features/timer/models/focus_session.dart';
 
@@ -34,7 +24,6 @@ class HistoryScreen extends StatefulWidget {
 
 class _HistoryScreenState extends State<HistoryScreen> {
   List<FocusSession> _sessions = [];
-  List<ExerciseSheet> _sheets = [];
   Object? _error;
   bool _loading = true;
 
@@ -42,31 +31,29 @@ class _HistoryScreenState extends State<HistoryScreen> {
   void initState() {
     super.initState();
     LocalDatabase.instance.sessionsChanged.addListener(_loadSessions);
-    CourseRepository.instance.selectedCourseId.addListener(_courseChanged);
+    // Course names on the sessions.
+    CourseRepository.instance.courses.addListener(_coursesChanged);
     _loadSessions();
-    _loadSheets();
   }
 
   @override
   void dispose() {
     LocalDatabase.instance.sessionsChanged.removeListener(_loadSessions);
-    CourseRepository.instance.selectedCourseId.removeListener(_courseChanged);
+    CourseRepository.instance.courses.removeListener(_coursesChanged);
     super.dispose();
   }
 
-  /// Another course was picked: its stored sheets and sessions, no fetch.
-  void _courseChanged() {
-    _loadSessions();
-    _loadSheets(refresh: false);
+  void _coursesChanged() {
+    if (mounted) setState(() {});
   }
 
-  Future<void> _refresh() => Future.wait([_loadSessions(), _loadSheets()]);
+  Future<void> _refresh() async {
+    await Future.wait([_loadSessions(), CourseRepository.instance.refresh()]);
+  }
 
   Future<void> _loadSessions() async {
     try {
-      final sessions = await LocalDatabase.instance.sessions(
-        courseId: CourseRepository.instance.selectedCourseId.value,
-      );
+      final sessions = await LocalDatabase.instance.sessions();
       if (mounted) {
         setState(() {
           _sessions = sessions;
@@ -84,13 +71,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
     }
   }
 
-  /// Sheets load on their own, so a slow web app doesn't hold up the
-  /// sessions.
-  Future<void> _loadSheets({bool refresh = true}) async {
-    final sheets = await SheetRepository.instance.sheets(refresh: refresh);
-    if (mounted) setState(() => _sheets = sheets);
-  }
-
   List<FocusSession> get _thisWeek {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
@@ -98,25 +78,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
     return _sessions.where((s) => !s.start.isBefore(monday)).toList();
   }
 
-  void _openSheet(ExerciseSheet? sheet) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => SheetScreen(sheet: sheet, allSheets: _sheets),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final current = ExerciseSheet.pickCurrent(_sheets);
-    final counts = {
-      for (final sheet in _sheets)
-        sheet.id: _sessions.where(sheet.contains).length,
-    };
-    final unassigned = _sessions
-        .where((s) => !_sheets.any((sheet) => sheet.contains(s)))
-        .length;
-
     return Scaffold(
       backgroundColor: context.colors.background,
       floatingActionButton: PageHelpButton(
@@ -138,18 +101,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               PageHelpButton.bottomSpace,
             ),
             children: [
-              Row(
-                children: [
-                  ScreenTitle(context.t.history, onBack: widget.onBack),
-                  const SizedBox(width: 12),
-                  const Expanded(
-                    child: Align(
-                      alignment: Alignment.centerRight,
-                      child: CourseSwitcher(),
-                    ),
-                  ),
-                ],
-              ),
+              ScreenTitle(context.t.history, onBack: widget.onBack),
               const SizedBox(height: 20),
               GroupLabel(context.t.thisWeek),
               const SizedBox(height: 8),
@@ -171,39 +123,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     ),
                   ),
                 )
-              else if (current != null) ...[
-                GroupLabel(context.t.currentSheet),
-                const SizedBox(height: 4),
-                SheetSummary(sheet: current),
-                const SizedBox(height: 20),
-                const SessionLegend(),
-                SessionDayList(
-                  sessions: _sessions.where(current.contains).toList(),
-                  empty: _error != null
-                      ? context.t.loadSessionsFailed(_error!)
-                      : context.t.noSheetSessions,
-                ),
-                const SizedBox(height: 24),
-                SheetMenu(
-                  sheets: _sheets,
-                  current: current,
-                  sessionCounts: counts,
-                  onOpen: _openSheet,
-                  unassignedCount: unassigned,
-                  onOpenUnassigned: () => _openSheet(null),
-                ),
-              ] else ...[
-                // No sheets known: all sessions, as before.
-                Text(
-                  CourseRepository.instance.selectedCourseId.value == null
-                      ? context.t.noSheetsHint
-                      : context.t.noSheetsInCourse,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: context.colors.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: 16),
+              else ...[
                 const SessionLegend(),
                 SessionDayList(
                   sessions: _sessions,

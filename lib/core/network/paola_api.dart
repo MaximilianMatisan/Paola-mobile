@@ -21,8 +21,6 @@
 //   GET  /api/focus_period/byOwner -> { sessions: [{session_start, periods, reflection}] }
 //   POST /api/focus_period/delete {session_start}
 //   GET  /api/course/myCourses -> { courses: [{id, title, role, joined_at, ...}] }
-//   GET  /api/sheet/byCourse?course_id= -> { sheets: [{id, title, valid_from, valid_until}] }
-//   GET  /api/exercise/bySheet?sheet_id= -> [{id, title, ...}]
 //   POST /api/course/join {code} -> {success, courseId, role}
 //
 // Login itself goes through AuthRepository (dio), which hands the session
@@ -65,7 +63,7 @@ class PaolaApi {
   static const _basePath = '/paola';
   static const _timeout = Duration(seconds: 10);
 
-  /// For the sheet requests: a Next.js dev server compiles each API route on
+  /// For the course request: a Next.js dev server compiles each API route on
   /// its first call, which alone can take longer than [_timeout].
   static const _slowTimeout = Duration(seconds: 30);
 
@@ -332,28 +330,6 @@ class PaolaApi {
     return [
       for (final c in (body['courses'] as List?) ?? const [])
         Map<String, dynamic>.from(c as Map),
-    ];
-  }
-
-  /// Rows of exercise_sheet of [courseId]. see /api/sheet/byCourse
-  Future<List<Map<String, dynamic>>> sheetsOf(int courseId) async {
-    final body = await _get('/api/sheet/byCourse', {
-      'course_id': '$courseId',
-    }, _slowTimeout);
-    return [
-      for (final s in (body['sheets'] as List?) ?? const [])
-        {...Map<String, dynamic>.from(s as Map), 'course_id': courseId},
-    ];
-  }
-
-  /// Rows of exercise of [sheetId]. see /api/exercise/bySheet
-  Future<List<Map<String, dynamic>>> exercisesOf(int sheetId) async {
-    final body = await _get('/api/exercise/bySheet', {
-      'sheet_id': '$sheetId',
-    }, _slowTimeout);
-    return [
-      for (final e in body as List)
-        {...Map<String, dynamic>.from(e as Map), 'sheet_id': sheetId},
     ];
   }
 

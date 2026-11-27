@@ -22,7 +22,6 @@ import 'package:paola_mobile/features/auth/presentation/login_page.dart';
 import 'package:paola_mobile/core/data/local_database.dart';
 import 'package:paola_mobile/features/courses/data/course_repository.dart';
 import 'package:paola_mobile/features/courses/models/course.dart';
-import 'package:paola_mobile/features/courses/presentation/course_switcher.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -124,8 +123,8 @@ class _SettingsScreenState extends State<SettingsScreen>
       context,
     ).push<bool>(MaterialPageRoute(builder: (_) => const LoginPage()));
     if (mounted) setState(() {});
-    // Fills the course dropdown of the analysis tab right away and sends
-    // the courses joined on the device.
+    // Loads the web app's courses right away and sends the courses joined
+    // on the device.
     unawaited(
       CourseRepository.instance.refresh().then((rejected) {
         if (rejected.isNotEmpty) {
@@ -153,7 +152,7 @@ class _SettingsScreenState extends State<SettingsScreen>
           JoinOutcome.alreadyMember => t.alreadyInCourse(title),
           JoinOutcome.roleUpdated => t.roleChanged(
             title,
-            roleLabel(r.course?.role ?? CourseRole.student, t),
+            _roleLabel(r.course?.role ?? CourseRole.student, t),
           ),
           JoinOutcome.notFound => t.codeNotFound,
           JoinOutcome.inactive => t.codeInactive,
@@ -693,3 +692,10 @@ class _SegmentPicker<T> extends StatelessWidget {
     );
   }
 }
+
+String _roleLabel(CourseRole role, Translations t) => switch (role) {
+  CourseRole.student => t.roleStudent,
+  CourseRole.tutor => t.roleTutor,
+  CourseRole.prof => t.roleProf,
+  CourseRole.forsch => t.roleForsch,
+};

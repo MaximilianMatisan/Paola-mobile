@@ -1,11 +1,15 @@
 // Reflection when a timer session is finished, same content as the web app's dialog but split
 // into steps: 1. which activities, 2. how each went, 3. how the time splits
 // between them (skipped with a single activity, it gets all the time).
+// If the user is in courses, step 1 also asks which course the session was
+// for. That is optional and kept when the reflection is skipped.
 
 import 'package:flutter/material.dart';
 import 'package:paola_mobile/core/l10n/app_language.dart';
 import 'package:paola_mobile/core/style/paola_theme.dart';
 import 'package:paola_mobile/core/widgets/delete_confirmation.dart';
+import 'package:paola_mobile/features/courses/data/course_repository.dart';
+import 'package:paola_mobile/features/courses/models/course.dart';
 import 'package:paola_mobile/features/timer/models/mood.dart';
 import 'package:paola_mobile/features/timer/models/study_activity.dart';
 
@@ -28,10 +32,14 @@ class ReflectionResult {
   final List<ActivityReflection>? reflection;
   final bool hadAhaMoment;
 
+  /// The course the user picked; null if none (it is optional).
+  final int? courseId;
+
   const ReflectionResult(
     this.action, [
     this.reflection,
     this.hadAhaMoment = false,
+    this.courseId,
   ]);
 }
 
@@ -53,6 +61,7 @@ Future<ReflectionResult> showReflection(
       studied.inSeconds,
       initialMood: initialMood,
       canKeepStudying: canKeepStudying,
+      courses: CourseRepository.instance.assignable,
     ),
   );
   return result ?? const ReflectionResult(ReflectionAction.skip);
@@ -71,10 +80,14 @@ class _ReflectionDialog extends StatefulWidget {
   final Mood? initialMood;
   final bool canKeepStudying;
 
+  /// Courses to choose from; no course question without any.
+  final List<Course> courses;
+
   const _ReflectionDialog(
     this.total, {
     this.initialMood,
     this.canKeepStudying = true,
+    this.courses = const [],
   });
 
   @override
@@ -87,6 +100,7 @@ class _ReflectionDialogState extends State<_ReflectionDialog> {
   final _ratings = <StudyActivity, Mood>{};
   final _seconds = <StudyActivity, int>{};
   bool _hadAhaMoment = false;
+  int? _courseId;
 
   /// Selected activities in list order.
   List<StudyActivity> get _activities => [
@@ -154,6 +168,7 @@ class _ReflectionDialogState extends State<_ReflectionDialog> {
       action,
       action == ReflectionAction.save ? _reflection : null,
       _hadAhaMoment,
+      _courseId,
     ),
   );
 
@@ -292,6 +307,35 @@ class _ReflectionDialogState extends State<_ReflectionDialog> {
   Widget _activitiesStep() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
+      if (widget.courses.isNotEmpty) ...[
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: _Heading(context.t.reflectionCourseQuestion)),
+            const SizedBox(width: 12),
+            _Secondary(context.t.optional),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final c in widget.courses)
+              _ActivityChip(
+                label: c.title,
+                selected: _courseId == c.id,
+                // Tapping the picked course again unpicks it.
+                onTap: () =>
+                    setState(() => _courseId = _courseId == c.id ? null : c.id),
+              ),
+          ],
+        ),
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 20),
+          child: Hairline(),
+        ),
+      ],
       _Heading(context.t.reflectionActivitiesQuestion),
       const SizedBox(height: 12),
       Wrap(

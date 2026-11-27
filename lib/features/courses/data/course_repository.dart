@@ -1,30 +1,27 @@
-// The user's courses and which one is selected, like CourseContext of the
-// web app.
+// The user's courses. They are optional: after a timer session the user may
+// say which course it was for (see reflection_dialog.dart), and courses are
+// joined in the settings.
 //
 // Where courses come from:
 //  * assets/db/init-courses.sql, the app's counterpart to the web app's
-//    init-db.sql: the courses, their codes and sheets the app knows without
-//    the web app. Read on every start. Without any course the user is in its
+//    init-db.sql: the courses and their codes the app knows without the web
+//    app. Read on every start. Without any course the user is in its
 //    demo course, like after registering without a code on the web.
-//  * The web app, when it is connected: its memberships, courses and sheets
-//    replace the local ones on every fetch.
+//  * The web app, when it is connected: its memberships and courses replace
+//    the local ones on every fetch.
 //
 // Joining with a code goes to the web app if it is connected and reachable.
 // Otherwise the code is looked up in init-courses.sql and the course joined
 // on the device; the join is sent to the web app before the next fetch, and
 // undone if the web app turns the code down.
-//
-// The selected course id is kept in shared preferences, like the web app
-// keeps it in localStorage. If it is no longer one of the courses, the course
-// joined first is selected.
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:paola_mobile/core/data/local_database.dart';
 import 'package:paola_mobile/core/network/api_exception.dart';
 import 'package:paola_mobile/core/network/paola_api.dart';
+import 'package:paola_mobile/core/util/constants.dart';
 import 'package:paola_mobile/features/courses/models/course.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 /// What a code did; [message] is the web app's reason if it turned the code
 /// down.
@@ -35,7 +32,6 @@ class CourseRepository {
   static final CourseRepository instance = CourseRepository._();
 
   static const seedAsset = 'assets/db/init-courses.sql';
-  static const _prefsSelected = 'selected_course_id';
 
   /// Answers of /api/course/join that mean the code itself is not valid.
   static const _codeRejected = {400, 404, 409};
@@ -43,31 +39,25 @@ class CourseRepository {
   /// Courses, the one joined first first.
   final courses = ValueNotifier<List<Course>>(const []);
 
-  /// Null if there are no courses.
-  final selectedCourseId = ValueNotifier<int?>(null);
-
   /// Bumped when the web app session turned out to be of a user that no
   /// longer exists and was dropped.
   final sessionExpired = ValueNotifier(0);
 
-  Course? get selectedCourse => _find(selectedCourseId.value);
+  /// Courses a session can be assigned to: all but the demo course.
+  List<Course> get assignable => [
+    for (final c in courses.value)
+      if (c.id != demoCourseId) c,
+  ];
 
-  Course? _find(int? id) {
+  Course? find(int? id) {
     for (final c in courses.value) {
       if (c.id == id) return c;
     }
     return null;
   }
 
-  /// [stored] if it is one of [courses], otherwise the first one.
-  @visibleForTesting
-  static int? pickSelection(List<Course> courses, int? stored) {
-    if (stored != null && courses.any((c) => c.id == stored)) return stored;
-    return courses.isEmpty ? null : courses.first.id;
-  }
-
   /// Reads init-courses.sql ([seedSql] is for tests), then the stored
-  /// courses and the saved selection.
+  /// courses.
   Future<void> init({String? seedSql}) async {
     final db = LocalDatabase.instance;
     await db.applySeed(seedSql ?? await rootBundle.loadString(seedAsset));
@@ -76,22 +66,10 @@ class CourseRepository {
   }
 
   Future<void> _reload() async {
-    final prefs = await SharedPreferences.getInstance();
-    final list = await LocalDatabase.instance.courses();
-    courses.value = list;
-    final selected = pickSelection(list, prefs.getInt(_prefsSelected));
-    selectedCourseId.value = selected;
-    if (selected != null) await prefs.setInt(_prefsSelected, selected);
+    courses.value = await LocalDatabase.instance.courses();
   }
 
-  Future<void> select(int courseId) async {
-    if (!courses.value.any((c) => c.id == courseId)) return;
-    selectedCourseId.value = courseId;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt(_prefsSelected, courseId);
-  }
-
-  /// Joins the course of [code] and selects it.
+  /// Joins the course of [code].
   Future<JoinResult> join(String code) async {
     code = code.trim();
     final api = PaolaApi.instance;
@@ -104,14 +82,13 @@ class CourseRepository {
         }
         final r = await api.joinCourse(code);
         await refresh();
-        await select(r.courseId);
         return (
           outcome: r.roleUpdated
               ? JoinOutcome.roleUpdated
               : r.alreadyMember
               ? JoinOutcome.alreadyMember
               : JoinOutcome.joined,
-          course: _find(r.courseId),
+          course: find(r.courseId),
           message: null,
         );
       } on ApiException catch (e) {
@@ -129,16 +106,13 @@ class CourseRepository {
     }
     final r = await LocalDatabase.instance.joinWithCode(code);
     await _reload();
-    if (r.courseId != null && _find(r.courseId) != null) {
-      await select(r.courseId!);
-    }
-    return (outcome: r.outcome, course: _find(r.courseId), message: null);
+    return (outcome: r.outcome, course: find(r.courseId), message: null);
   }
 
   Future<List<String>>? _refreshing;
 
   /// Sends the courses joined on the device to the web app, then fetches
-  /// the courses and their sheets and replaces the stored ones. Returns the
+  /// the courses and replaces the stored ones. Returns the
   /// web app's reasons for codes it turned down (those courses are left).
   /// Does nothing without a connection; if the web app can't be reached the
   /// stored ones stay. Calls while a fetch runs share it.
@@ -168,20 +142,7 @@ class CourseRepository {
         }
       }
 
-      final courseRows = await api.courses();
-      final sheets = <Map<String, dynamic>>[];
-      final exercises = <Map<String, dynamic>>[];
-      for (final c in courseRows) {
-        for (final s in await api.sheetsOf((c['id'] as num).toInt())) {
-          sheets.add(s);
-          exercises.addAll(await api.exercisesOf((s['id'] as num).toInt()));
-        }
-      }
-      await db.replaceServerData(
-        courses: courseRows,
-        sheets: sheets,
-        exercises: exercises,
-      );
+      await db.replaceServerData(courses: await api.courses());
     } catch (e) {
       debugPrint('Loading courses failed, using saved ones: $e');
     }

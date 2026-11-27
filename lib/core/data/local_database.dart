@@ -14,16 +14,15 @@
 //   on_server      0/1, the web app has (a version of) this session
 //   pending        0/1, changed here and not yet sent to the web app
 //   deleted        0/1, deleted here, still to be deleted on the web app
-//   course_id      course selected when it was recorded, NULL = none; only
-//                  on the device (focus_period has no course)
+//   course_id      course the user picked after the session, NULL = none;
+//                  optional, only on the device (focus_period has no course)
 //
-// course, course_activation_code, exercise_sheet and exercise have the web
-// app's names and columns (see its init-db.sql), so rows can be copied from
-// there into assets/db/init-courses.sql. Each row has a `source`:
+// course and course_activation_code have the web app's names and columns
+// (see its init-db.sql), so rows can be copied from there into
+// assets/db/init-courses.sql. Each row has a `source`:
 //   'seed'    from init-courses.sql, read again on every start (applySeed)
 //   'server'  from the web app, replaced on every fetch (replaceServerData)
-// A server row wins over a seed row with the same id; the courses the web app
-// returned show only its sheets.
+// A server row wins over a seed row with the same id.
 //
 // course_membership is the user's courses on this device:
 //   course_id      PRIMARY KEY, one membership per course like on the web
@@ -32,8 +31,8 @@
 //   join_code      code it was joined with on the device, NULL from the server
 //   pending        1 = joined on the device, still to be joined on the web app
 // Once connected, the web app's memberships replace these (after the pending
-// ones were sent). They stay after logging out, so courses can still be
-// switched offline.
+// ones were sent). They stay after logging out, so sessions can still be
+// assigned to them offline.
 
 import 'dart:convert';
 
@@ -41,7 +40,6 @@ import 'package:flutter/foundation.dart';
 import 'package:paola_mobile/core/data/sql_seed.dart';
 import 'package:paola_mobile/core/util/constants.dart';
 import 'package:paola_mobile/features/courses/models/course.dart';
-import 'package:paola_mobile/features/study_history/models/exercise_sheet.dart';
 import 'package:paola_mobile/features/timer/models/focus_session.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
@@ -51,7 +49,9 @@ class LocalDatabase {
   static final LocalDatabase instance = LocalDatabase._();
 
   static const _file = 'paola.db';
-  static const _version = 1;
+
+  /// 2: exercise_sheet and exercise dropped, the app no longer shows sheets.
+  static const _version = 2;
   static const _sessions = 'focus_sessions';
 
   static const _sessionsTable =
@@ -98,29 +98,6 @@ class LocalDatabase {
       source TEXT NOT NULL DEFAULT 'seed'
     )
     ''',
-    'exercise_sheet': '''
-    CREATE TABLE exercise_sheet (
-      id INTEGER PRIMARY KEY,
-      title TEXT NOT NULL,
-      course_id INTEGER NOT NULL,
-      valid_from TEXT,
-      valid_until TEXT,
-      pdf_path TEXT,
-      created_at TEXT,
-      source TEXT NOT NULL DEFAULT 'seed'
-    )
-    ''',
-    'exercise': '''
-    CREATE TABLE exercise (
-      id INTEGER PRIMARY KEY,
-      sheet_id INTEGER NOT NULL,
-      title TEXT NOT NULL,
-      description TEXT NOT NULL DEFAULT '',
-      solution TEXT NOT NULL DEFAULT '',
-      created_at TEXT,
-      source TEXT NOT NULL DEFAULT 'seed'
-    )
-    ''',
   };
 
   static const _membershipTable = '''
@@ -148,23 +125,6 @@ class LocalDatabase {
       'description',
       'allow_inline_replies',
     },
-    'exercise_sheet': {
-      'id',
-      'title',
-      'course_id',
-      'valid_from',
-      'valid_until',
-      'pdf_path',
-      'created_at',
-    },
-    'exercise': {
-      'id',
-      'sheet_id',
-      'title',
-      'description',
-      'solution',
-      'created_at',
-    },
   };
 
   Database? _db;
@@ -188,6 +148,12 @@ class LocalDatabase {
       onCreate: (db, _) async {
         for (final sql in _schema) {
           await db.execute(sql);
+        }
+      },
+      onUpgrade: (db, from, _) async {
+        if (from < 2) {
+          await db.execute('DROP TABLE IF EXISTS exercise_sheet');
+          await db.execute('DROP TABLE IF EXISTS exercise');
         }
       },
     );
@@ -242,15 +208,11 @@ class LocalDatabase {
     sessionsChanged.value++;
   }
 
-  /// Recorded sessions that aren't deleted, newest first. With [courseId]
-  /// only that course's sessions and those recorded without a course.
-  Future<List<FocusSession>> sessions({int? courseId}) async {
+  /// Recorded sessions that aren't deleted, newest first.
+  Future<List<FocusSession>> sessions() async {
     final rows = await _open.query(
       _sessions,
-      where: courseId == null
-          ? 'deleted = 0'
-          : 'deleted = 0 AND (course_id = ? OR course_id IS NULL)',
-      whereArgs: [?courseId],
+      where: 'deleted = 0',
       orderBy: 'session_start DESC',
     );
     return rows.map(_fromRow).toList();
@@ -362,13 +324,11 @@ class LocalDatabase {
   };
 
   /// Stores what the web app sent: [courses] as /api/course/myCourses returns
-  /// them (course columns plus role and joined_at), and their [sheets] and
-  /// [exercises]. They replace the previous server rows and all memberships;
-  /// the pending ones must have been sent before.
+  /// them (course columns plus role and joined_at). They replace the previous
+  /// server rows and all memberships; the pending ones must have been sent
+  /// before.
   Future<void> replaceServerData({
     required List<Map<String, dynamic>> courses,
-    required List<Map<String, dynamic>> sheets,
-    required List<Map<String, dynamic>> exercises,
   }) async {
     await _open.transaction((txn) async {
       for (final table in _columns.keys) {
@@ -389,20 +349,6 @@ class LocalDatabase {
           'pending': 0,
         }, conflictAlgorithm: ConflictAlgorithm.replace);
       }
-      for (final s in sheets) {
-        batch.insert(
-          'exercise_sheet',
-          _serverRow('exercise_sheet', s),
-          conflictAlgorithm: ConflictAlgorithm.replace,
-        );
-      }
-      for (final e in exercises) {
-        batch.insert(
-          'exercise',
-          _serverRow('exercise', e),
-          conflictAlgorithm: ConflictAlgorithm.replace,
-        );
-      }
       await batch.commit(noResult: true);
       // Seed rows a server row had replaced come back if it is gone now.
       await _writeSeed(txn);
@@ -417,37 +363,6 @@ class LocalDatabase {
       ORDER BY m.joined_at IS NULL, m.joined_at, c.id
     ''');
     return rows.map(Course.fromRow).toList();
-  }
-
-  /// Sheets of [courseId] with their tasks; for a course of the web app only
-  /// its sheets, not those of init-courses.sql.
-  Future<List<ExerciseSheet>> sheetsOf(int courseId) async {
-    final sheets = await _open.rawQuery(
-      '''
-      SELECT s.* FROM exercise_sheet s JOIN course c ON c.id = s.course_id
-      WHERE s.course_id = ? AND s.source = c.source
-      ORDER BY s.id
-      ''',
-      [courseId],
-    );
-    if (sheets.isEmpty) return [];
-    final ids = [for (final s in sheets) s['id'] as int];
-    final tasks = await _open.query(
-      'exercise',
-      where: 'sheet_id IN (${List.filled(ids.length, '?').join(',')})',
-      whereArgs: ids,
-      orderBy: 'id',
-    );
-    return [
-      for (final s in sheets)
-        ExerciseSheet.fromJson({
-          ...s,
-          'tasks': [
-            for (final t in tasks)
-              if (t['sheet_id'] == s['id'] && t['source'] == s['source']) t,
-          ],
-        }),
-    ];
   }
 
   /// Joins the course of [code] from init-courses.sql on the device, like
