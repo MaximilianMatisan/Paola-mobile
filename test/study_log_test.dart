@@ -95,9 +95,10 @@ void main() {
     );
 
     test('turns picked-up periods and gaps into interruptions', () {
-      expect(StudyLog.fromSession(session, sheetId: 3).toSaveJson(), {
+      expect(StudyLog.fromSession(session, courseId: 2).toSaveJson(), {
         'client_session_id': 'abc',
-        'sheet_id': 3,
+        'course_id': 2,
+        'local_date': '2026-11-25',
         'start': ms(at(10, 0)),
         'end': ms(at(10, 40)),
         'duration': 2100,
@@ -117,7 +118,7 @@ void main() {
     test('sends an empty reflection for a session without one', () {
       final json = StudyLog.fromSession(
         session.withReflection(null),
-        sheetId: 3,
+        courseId: 2,
       ).toSaveJson();
       expect(json['reflection'], isEmpty);
     });
@@ -128,9 +129,23 @@ void main() {
         mode: TimerMode.stopwatch,
         periods: [still(at(10, 0), at(10, 30))],
       );
-      final log = StudyLog.fromSession(early, sheetId: 3);
+      final log = StudyLog.fromSession(early, courseId: 2);
       expect(log.start, at(10, 0));
       expect(log.end, at(10, 30));
+    });
+
+    test('local_date is the day the session started here', () {
+      // Shortly after midnight: in UTC it may still be the day before.
+      final night = DateTime(2026, 11, 30, 0, 30);
+      final log = StudyLog.fromSession(
+        FocusSession(
+          start: night,
+          mode: TimerMode.stopwatch,
+          periods: [still(night, night.add(const Duration(minutes: 20)))],
+        ),
+        courseId: 2,
+      );
+      expect(log.toSaveJson()['local_date'], '2026-11-30');
     });
   });
 
@@ -139,6 +154,7 @@ void main() {
       final log = StudyLog.fromJson(mineFromApp);
       expect(log.id, 112);
       expect(log.clientSessionId, 'e2e-23');
+      expect(log.sheetId, 1);
       expect(log.courseId, 2);
       expect(log.mode, TimerMode.flowtime);
       expect(log.interruptions.map((i) => i.kind), [
@@ -213,13 +229,13 @@ void main() {
       ],
     );
 
-    // What the web app stores and returns: the body of save plus id, course
+    // What the web app stores and returns: the body of save plus id, sheet
     // and is_pomodoro.
-    final saved = StudyLog.fromSession(session, sheetId: 1).toSaveJson();
+    final saved = StudyLog.fromSession(session, courseId: 2).toSaveJson();
     final back = StudyLog.fromJson({
       ...saved,
       'id': 7,
-      'course_id': 2,
+      'sheet_id': 1,
       'is_pomodoro': false,
     }).toSession();
 
@@ -227,6 +243,7 @@ void main() {
     expect(back.duration, session.duration);
     expect(back.mode, TimerMode.flowtime);
     expect(back.clientSessionId, 'round-trip');
+    expect(back.courseId, 2);
     expect(back.reflection!.single.activity, StudyActivity.quizzes);
   });
 }
