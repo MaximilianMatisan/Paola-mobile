@@ -284,10 +284,15 @@ class LocalDatabase {
   }
 
   /// The web app saved the session [clientSessionId] as its study_log row
-  /// [serverId].
-  Future<void> markSaved(String clientSessionId, int serverId) => _open.update(
+  /// [serverId], in the course [courseId] (stored here too, for a session
+  /// that had none).
+  Future<void> markSaved(
+    String clientSessionId,
+    int serverId, {
+    required int courseId,
+  }) => _open.update(
     _sessions,
-    {'server_id': serverId, 'pending': 0},
+    {'server_id': serverId, 'pending': 0, 'course_id': courseId},
     where: 'client_session_id = ?',
     whereArgs: [clientSessionId],
   );
@@ -353,17 +358,6 @@ class LocalDatabase {
     });
     if (added > 0) sessionsChanged.value++;
     return added;
-  }
-
-  /// All sheets the web app sent, of every course, without tasks. Only these
-  /// exist in its database, so only these can take a session.
-  Future<List<ExerciseSheet>> serverSheets() async {
-    final rows = await _open.query(
-      'exercise_sheet',
-      where: "source = 'server'",
-      orderBy: 'id',
-    );
-    return rows.map(ExerciseSheet.fromJson).toList();
   }
 
   // ---------- Courses ----------

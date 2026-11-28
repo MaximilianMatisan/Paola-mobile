@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:paola_mobile/core/data/local_database.dart';
 import 'package:paola_mobile/core/network/api_exception.dart';
 import 'package:paola_mobile/features/study_history/data/session_sync.dart';
-import 'package:paola_mobile/features/study_history/models/exercise_sheet.dart';
 import 'package:paola_mobile/features/study_history/models/study_log.dart';
 import 'package:paola_mobile/features/timer/models/focus_session.dart';
 import 'package:paola_mobile/features/timer/models/timer_mode.dart';
@@ -44,10 +43,22 @@ StudyLog webLog(
   'reflection': [],
 });
 
-/// study_log of the web app in memory, keyed by client session id like the
-/// unique key there: saving the same session again updates it.
+/// study_log of the web app in memory. Like save.ts it stores a session
+/// under the sheet of its course that is active on its local_date, keyed by
+/// client session id: saving the same session again updates it.
 class FakeRemote implements StudyLogRemote {
-  final saved = <String, ({int id, StudyLog log})>{};
+  /// Dated sheets per course as (id, valid_from, valid_until): course 2 has
+  /// sheet 3 and course 5 sheet 7, both for the week of 23-29 November.
+  final sheets = <int, List<(int, String, String)>>{
+    2: [(3, '2026-11-23', '2026-11-29')],
+    5: [(7, '2026-11-23', '2026-11-29')],
+  };
+
+  /// Courses the user is in on the web.
+  final memberOf = {2, 5};
+
+  /// Bodies of the saved sessions with their id and sheet.
+  final saved = <String, Map<String, dynamic>>{};
   var saves = 0;
 
   /// Sessions of the web timer.
@@ -59,41 +70,65 @@ class FakeRemote implements StudyLogRemote {
   /// Thrown on every save, e.g. to simulate no connection.
   Object? failure;
 
-  static const _courseOfSheet = {3: 2, 7: 5, 9: 2};
-
   @override
   Future<int> saveStudyLog(StudyLog log) async {
     if (failure case final f?) throw f;
-    final status = refuse[log.clientSessionId];
-    if (status != null) {
+    final body = log.toSaveJson();
+    if (refuse[log.clientSessionId] case final status?) {
       throw ApiException(message: 'refused', statusCode: status);
     }
+    final courseId = body['course_id'] as int;
+    if (!memberOf.contains(courseId)) {
+      throw const ApiException(message: 'not a member', statusCode: 403);
+    }
+    final day = body['local_date'] as String;
+    final sheet = sheets[courseId]
+        ?.where((s) => s.$2.compareTo(day) <= 0 && s.$3.compareTo(day) >= 0)
+        .lastOrNull;
+    if (sheet == null) {
+      throw const ApiException(message: 'no sheet', statusCode: 422);
+    }
     saves++;
-    final id = saved[log.clientSessionId]?.id ?? 100 + saved.length;
-    saved[log.clientSessionId!] = (id: id, log: log);
+    final id = saved[log.clientSessionId]?['id'] as int? ?? 100 + saved.length;
+    saved[log.clientSessionId!] = {...body, 'id': id, 'sheet_id': sheet.$1};
     return id;
   }
 
   /// The saved sessions come back like from the web app: start and end in
-  /// whole seconds (study_log stores no fractions), with id and course.
+  /// whole seconds (study_log stores no fractions).
   @override
   Future<List<StudyLog>> studyLogs() async => [
     ...web,
     for (final s in saved.values)
       StudyLog.fromJson({
-        ...s.log.toSaveJson(),
-        'id': s.id,
-        'course_id': _courseOfSheet[s.log.sheetId],
-        'start': s.log.start.millisecondsSinceEpoch ~/ 1000 * 1000,
-        'end': s.log.end.millisecondsSinceEpoch ~/ 1000 * 1000,
+        ...s,
+        'start': (s['start'] as int) ~/ 1000 * 1000,
+        'end': (s['end'] as int) ~/ 1000 * 1000,
       }),
   ];
 }
 
+typedef Counts = ({
+  int uploaded,
+  int withoutCourse,
+  int withoutSheet,
+  int refused,
+});
+
+Counts counts({
+  int uploaded = 0,
+  int withoutCourse = 0,
+  int withoutSheet = 0,
+  int refused = 0,
+}) => (
+  uploaded: uploaded,
+  withoutCourse: withoutCourse,
+  withoutSheet: withoutSheet,
+  refused: refused,
+);
+
 void main() {
   final db = LocalDatabase.instance;
-  // Course 2 with sheet 3 and course 5 with sheet 7, both for the week of
-  // 23-29 November; sheet 9 of course 2 has no dates.
   final inWeek = DateTime(2026, 11, 25, 10);
   final afterWeek = DateTime(2026, 12, 2, 10);
 
@@ -102,58 +137,60 @@ void main() {
     databaseFactory = databaseFactoryFfi;
   });
 
-  setUp(() async {
-    await db.init(path: inMemoryDatabasePath);
-    await db.replaceServerData(
-      courses: [
-        {'id': 2, 'title': 'EiP', 'role': 'student'},
-        {'id': 5, 'title': 'Algo', 'role': 'student'},
-      ],
-      sheets: [
-        {
-          'id': 3,
-          'title': 'Blatt 3',
-          'course_id': 2,
-          'valid_from': '2026-11-23',
-          'valid_until': '2026-11-29',
-        },
-        {
-          'id': 7,
-          'title': 'Blatt 1',
-          'course_id': 5,
-          'valid_from': '2026-11-23',
-          'valid_until': '2026-11-29',
-        },
-        {'id': 9, 'title': 'Ohne Datum', 'course_id': 2},
-      ],
-      exercises: [],
-    );
-  });
+  setUp(() => db.init(path: inMemoryDatabasePath));
   tearDown(() => db.close());
 
   group('upload', () {
-    test('uploads a session under its sheet and only once', () async {
+    test('uploads a session with its course and day, only once', () async {
       final remote = FakeRemote();
       await db.saveSession(session(inWeek, courseId: 2));
 
-      final first = await SessionSync.upload(remote, db);
-      expect(first, (uploaded: 1, withoutSheet: 0, refused: 0));
-      expect(remote.saved.values.single.log.sheetId, 3);
+      expect(await SessionSync.upload(remote, db), counts(uploaded: 1));
+      final body = remote.saved.values.single;
+      expect(body['course_id'], 2);
+      expect(body['local_date'], '2026-11-25');
+      expect(body['sheet_id'], 3);
       expect(await db.unsyncedSessions(), isEmpty);
 
-      final second = await SessionSync.upload(remote, db);
-      expect(second, (uploaded: 0, withoutSheet: 0, refused: 0));
+      expect(await SessionSync.upload(remote, db), counts());
       expect(remote.saves, 1);
     });
 
-    test('keeps sessions outside every sheet week on the device', () async {
+    test('a session on a day without an active sheet stays here', () async {
       final remote = FakeRemote();
       await db.saveSession(session(afterWeek, courseId: 2));
 
-      final r = await SessionSync.upload(remote, db);
-      expect(r, (uploaded: 0, withoutSheet: 1, refused: 0));
+      expect(await SessionSync.upload(remote, db), counts(withoutSheet: 1));
       expect(remote.saved, isEmpty);
       expect(await db.unsyncedSessions(), hasLength(1));
+      // Tried again on the next sync, e.g. once the sheet has its dates.
+      remote.sheets[2]!.add((4, '2026-11-30', '2026-12-06'));
+      expect(await SessionSync.upload(remote, db), counts(uploaded: 1));
+      expect(remote.saved.values.single['sheet_id'], 4);
+    });
+
+    test('a session without a course stays here unless the user has exactly '
+        'one, then it goes and keeps that course', () async {
+      final remote = FakeRemote();
+      await db.saveSession(session(inWeek));
+
+      expect(await SessionSync.upload(remote, db), counts(withoutCourse: 1));
+      expect(await db.unsyncedSessions(), hasLength(1));
+
+      expect(
+        await SessionSync.upload(remote, db, onlyCourseId: 5),
+        counts(uploaded: 1),
+      );
+      expect(remote.saved.values.single['course_id'], 5);
+      expect((await db.sessions()).single.courseId, 5);
+    });
+
+    test('a session with a course keeps it with an only course', () async {
+      final remote = FakeRemote();
+      await db.saveSession(session(inWeek, courseId: 2));
+
+      await SessionSync.upload(remote, db, onlyCourseId: 5);
+      expect(remote.saved.values.single['course_id'], 2);
     });
 
     test('skips sessions shorter than a second and deleted ones', () async {
@@ -161,25 +198,35 @@ void main() {
       await db.saveSession(
         session(inWeek, courseId: 2, length: const Duration(milliseconds: 900)),
       );
-      final deleted = session(inWeek.add(const Duration(hours: 1)));
+      final deleted = session(
+        inWeek.add(const Duration(hours: 1)),
+        courseId: 2,
+      );
       await db.saveSession(deleted);
       await db.deleteSession(deleted);
 
-      final r = await SessionSync.upload(remote, db);
-      expect(r, (uploaded: 0, withoutSheet: 0, refused: 0));
+      expect(await SessionSync.upload(remote, db), counts());
       expect(remote.saved, isEmpty);
     });
 
-    test('a refused session doesn\'t stop the others', () async {
+    test('turned-down sessions don\'t stop the others', () async {
       final remote = FakeRemote();
       await db.saveSession(session(inWeek, courseId: 2));
-      await db.saveSession(session(inWeek.add(const Duration(hours: 1))));
-      final refusedId = (await db.unsyncedSessions()).first.clientSessionId!;
-      remote.refuse[refusedId] = 400;
+      // Course 9 isn't one of the user's on the web: 403.
+      await db.saveSession(
+        session(inWeek.add(const Duration(hours: 1)), courseId: 9),
+      );
+      await db.saveSession(
+        session(inWeek.add(const Duration(hours: 2)), courseId: 2),
+      );
+      final invalid = (await db.unsyncedSessions()).first.clientSessionId!;
+      remote.refuse[invalid] = 400;
 
-      final r = await SessionSync.upload(remote, db);
-      expect(r, (uploaded: 1, withoutSheet: 0, refused: 1));
-      expect((await db.unsyncedSessions()).single.clientSessionId, refusedId);
+      expect(
+        await SessionSync.upload(remote, db),
+        counts(uploaded: 1, refused: 2),
+      );
+      expect(await db.unsyncedSessions(), hasLength(2));
     });
 
     test('without a connection the sync ends and nothing is marked', () async {
@@ -238,7 +285,7 @@ void main() {
           FocusPeriod(start: at(30), end: at(40), pickedUp: false),
         ],
       );
-      await remote.saveStudyLog(StudyLog.fromSession(other, sheetId: 3));
+      await remote.saveStudyLog(StudyLog.fromSession(other, courseId: 2));
 
       expect(await SessionSync.download(remote, db), 1);
       final s = (await db.sessions()).single;
@@ -255,11 +302,7 @@ void main() {
       );
 
       // The web app has it already: not uploaded back.
-      expect(await SessionSync.upload(remote, db), (
-        uploaded: 0,
-        withoutSheet: 0,
-        refused: 0,
-      ));
+      expect(await SessionSync.upload(remote, db), counts());
       expect(remote.saves, 1);
     });
 
@@ -279,7 +322,7 @@ void main() {
         session(inWeek.add(const Duration(milliseconds: 623)), courseId: 2),
       );
       final local = (await db.unsyncedSessions()).single;
-      await remote.saveStudyLog(StudyLog.fromSession(local, sheetId: 3));
+      await remote.saveStudyLog(StudyLog.fromSession(local, courseId: 2));
 
       expect(await SessionSync.download(remote, db), 0);
       expect(await db.sessions(), hasLength(1));
@@ -309,50 +352,6 @@ void main() {
         [for (final s in await db.sessions()) s.start],
         [inWeek.add(const Duration(milliseconds: 1)), inWeek],
       );
-    });
-  });
-
-  group('sheetFor', () {
-    final sheets = [
-      ExerciseSheet(
-        id: 3,
-        title: 'Blatt 3',
-        courseId: 2,
-        validFrom: DateTime(2026, 11, 23),
-        validUntil: DateTime(2026, 11, 29),
-      ),
-      ExerciseSheet(
-        id: 7,
-        title: 'Blatt 1',
-        courseId: 5,
-        validFrom: DateTime(2026, 11, 23),
-        validUntil: DateTime(2026, 11, 29),
-      ),
-      const ExerciseSheet(id: 9, title: 'Ohne Datum', courseId: 2),
-    ];
-
-    test('takes a sheet of the session\'s course', () {
-      final s = session(inWeek, courseId: 5);
-      expect(SessionSync.sheetFor(s, sheets, preferredCourseId: 2)!.id, 7);
-    });
-
-    test('without a course prefers the selected course, else any', () {
-      final s = session(inWeek);
-      expect(SessionSync.sheetFor(s, sheets, preferredCourseId: 5)!.id, 7);
-      expect(SessionSync.sheetFor(s, sheets, preferredCourseId: 99)!.id, 3);
-    });
-
-    test('none outside every week; undated sheets take none', () {
-      expect(
-        SessionSync.sheetFor(session(afterWeek, courseId: 2), sheets),
-        isNull,
-      );
-    });
-
-    test('none from another course for a session with a course', () {
-      final onlyOtherCourse = [sheets[1]];
-      final s = session(inWeek, courseId: 2);
-      expect(SessionSync.sheetFor(s, onlyOtherCourse), isNull);
     });
   });
 }

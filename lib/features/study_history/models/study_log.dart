@@ -2,6 +2,9 @@
 // interruptions and reflection: what /api/study_log/save takes and
 // /api/study_log/mine returns. The session sync exchanges these.
 //
+// The app sends a session with its course and the day it started here; the
+// web app puts it under the sheet of that course that is active on that day.
+//
 // The app records a session as periods in which the phone lay still or was
 // picked up; the gaps between them are pauses. The web app stores the
 // interruptions instead: picked-up periods and pauses, the rest of the span
@@ -74,10 +77,10 @@ class StudyLog {
   /// Null for sessions of the web timer.
   final String? clientSessionId;
 
-  final int sheetId;
+  /// Sheet the web app put the session under; null before it has it.
+  final int? sheetId;
 
-  /// Course of the sheet; only sent by the web app.
-  final int? courseId;
+  final int courseId;
 
   /// Start and end of the session; the span includes pauses.
   final DateTime start;
@@ -94,8 +97,8 @@ class StudyLog {
   const StudyLog({
     this.id,
     required this.clientSessionId,
-    required this.sheetId,
-    this.courseId,
+    this.sheetId,
+    required this.courseId,
     required this.start,
     required this.end,
     required this.duration,
@@ -105,9 +108,9 @@ class StudyLog {
     this.reflection = const [],
   });
 
-  /// [session] of this app for the sheet [sheetId]: picked-up periods become
+  /// [session] of this app in the course [courseId]: picked-up periods become
   /// picked_up interruptions, gaps between periods pauses.
-  factory StudyLog.fromSession(FocusSession session, {required int sheetId}) {
+  factory StudyLog.fromSession(FocusSession session, {required int courseId}) {
     final periods = [...session.periods]
       ..sort((a, b) => a.start.compareTo(b.start));
     final interruptions = <StudyLogInterruption>[];
@@ -140,7 +143,7 @@ class StudyLog {
         : session.start;
     return StudyLog(
       clientSessionId: session.clientSessionId,
-      sheetId: sheetId,
+      courseId: courseId,
       start: start,
       end: end ?? start,
       duration: session.duration,
@@ -158,8 +161,8 @@ class StudyLog {
     return StudyLog(
       id: (json['id'] as num).toInt(),
       clientSessionId: json['client_session_id'] as String?,
-      sheetId: (json['sheet_id'] as num).toInt(),
-      courseId: (json['course_id'] as num?)?.toInt(),
+      sheetId: (json['sheet_id'] as num?)?.toInt(),
+      courseId: (json['course_id'] as num).toInt(),
       start: _time(json['start']),
       end: _time(json['end']),
       duration: Duration(seconds: (json['duration'] as num).toInt()),
@@ -179,10 +182,19 @@ class StudyLog {
     );
   }
 
+  /// The day [start] falls on here, "YYYY-MM-DD": the web app picks the sheet
+  /// by it, as a sheet's dates are days in the course's time zone.
+  String get localDate {
+    final day = start.toLocal();
+    String two(int n) => '$n'.padLeft(2, '0');
+    return '${day.year}-${two(day.month)}-${two(day.day)}';
+  }
+
   /// Body of /api/study_log/save.
   Map<String, dynamic> toSaveJson() => {
     'client_session_id': clientSessionId,
-    'sheet_id': sheetId,
+    'course_id': courseId,
+    'local_date': localDate,
     'start': start.millisecondsSinceEpoch,
     'end': end.millisecondsSinceEpoch,
     'duration': duration.inSeconds,
