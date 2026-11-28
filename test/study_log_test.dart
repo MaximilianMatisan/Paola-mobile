@@ -73,6 +73,7 @@ void main() {
       start: at(10, 0),
       mode: TimerMode.pomodoro,
       clientSessionId: 'abc',
+      courseId: 2,
       hadAhaMoment: true,
       periods: [
         still(at(10, 0), at(10, 10)),
@@ -95,7 +96,7 @@ void main() {
     );
 
     test('turns picked-up periods and gaps into interruptions', () {
-      expect(StudyLog.fromSession(session, courseId: 2).toSaveJson(), {
+      expect(StudyLog.fromSession(session).toSaveJson(), {
         'client_session_id': 'abc',
         'course_id': 2,
         'local_date': '2026-11-25',
@@ -118,9 +119,14 @@ void main() {
     test('sends an empty reflection for a session without one', () {
       final json = StudyLog.fromSession(
         session.withReflection(null),
-        courseId: 2,
       ).toSaveJson();
       expect(json['reflection'], isEmpty);
+    });
+
+    test('sends a session without a course with course_id null', () {
+      final json = StudyLog.fromSession(session.inCourse(null)).toSaveJson();
+      expect(json.containsKey('course_id'), isTrue);
+      expect(json['course_id'], isNull);
     });
 
     test('starts at the first period if it begins before the session', () {
@@ -129,7 +135,7 @@ void main() {
         mode: TimerMode.stopwatch,
         periods: [still(at(10, 0), at(10, 30))],
       );
-      final log = StudyLog.fromSession(early, courseId: 2);
+      final log = StudyLog.fromSession(early);
       expect(log.start, at(10, 0));
       expect(log.end, at(10, 30));
     });
@@ -143,7 +149,6 @@ void main() {
           mode: TimerMode.stopwatch,
           periods: [still(night, night.add(const Duration(minutes: 20)))],
         ),
-        courseId: 2,
       );
       expect(log.toSaveJson()['local_date'], '2026-11-30');
     });
@@ -192,6 +197,17 @@ void main() {
       expect(s.courseId, 2);
     });
 
+    test('reads a session without a course and sheet', () {
+      final log = StudyLog.fromJson({
+        ...mineFromApp,
+        'sheet_id': null,
+        'course_id': null,
+      });
+      expect(log.sheetId, isNull);
+      expect(log.courseId, isNull);
+      expect(log.toSession().courseId, isNull);
+    });
+
     test('leaves out what this app version doesn\'t know', () {
       final log = StudyLog.fromJson({
         ...mineFromApp,
@@ -214,6 +230,7 @@ void main() {
       start: at(9, 0),
       mode: TimerMode.flowtime,
       clientSessionId: 'round-trip',
+      courseId: 2,
       periods: [
         still(at(9, 0), at(9, 5, 0, 123)),
         pickedUp(at(9, 5, 0, 123), at(9, 6, 30, 456)),
@@ -231,7 +248,7 @@ void main() {
 
     // What the web app stores and returns: the body of save plus id, sheet
     // and is_pomodoro.
-    final saved = StudyLog.fromSession(session, courseId: 2).toSaveJson();
+    final saved = StudyLog.fromSession(session).toSaveJson();
     final back = StudyLog.fromJson({
       ...saved,
       'id': 7,
