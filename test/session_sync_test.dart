@@ -21,17 +21,45 @@ FocusSession session(
   periods: [FocusPeriod(start: start, end: start.add(length), pickedUp: false)],
 );
 
+/// A session of the web timer as /api/study_log/mine returns it: no client
+/// session id, no interruptions, only whether it was a pomodoro.
+StudyLog webLog(
+  int id,
+  DateTime start, {
+  Duration duration = const Duration(minutes: 30),
+}) => StudyLog.fromJson({
+  'id': id,
+  'client_session_id': null,
+  'sheet_id': 3,
+  'course_id': 2,
+  'start': start.millisecondsSinceEpoch,
+  'end': start
+      .add(duration + const Duration(minutes: 5))
+      .millisecondsSinceEpoch,
+  'duration': duration.inSeconds,
+  'timer_mode': null,
+  'is_pomodoro': true,
+  'had_aha_moment': false,
+  'interruptions': [],
+  'reflection': [],
+});
+
 /// study_log of the web app in memory, keyed by client session id like the
 /// unique key there: saving the same session again updates it.
 class FakeRemote implements StudyLogRemote {
   final saved = <String, ({int id, StudyLog log})>{};
   var saves = 0;
 
+  /// Sessions of the web timer.
+  final web = <StudyLog>[];
+
   /// Client session ids the web app turns down with this status.
   final refuse = <String, int>{};
 
   /// Thrown on every save, e.g. to simulate no connection.
   Object? failure;
+
+  static const _courseOfSheet = {3: 2, 7: 5, 9: 2};
 
   @override
   Future<int> saveStudyLog(StudyLog log) async {
@@ -46,9 +74,19 @@ class FakeRemote implements StudyLogRemote {
     return id;
   }
 
+  /// The saved sessions come back like from the web app: start and end in
+  /// whole seconds (study_log stores no fractions), with id and course.
   @override
   Future<List<StudyLog>> studyLogs() async => [
-    for (final s in saved.values) s.log,
+    ...web,
+    for (final s in saved.values)
+      StudyLog.fromJson({
+        ...s.log.toSaveJson(),
+        'id': s.id,
+        'course_id': _courseOfSheet[s.log.sheetId],
+        'start': s.log.start.millisecondsSinceEpoch ~/ 1000 * 1000,
+        'end': s.log.end.millisecondsSinceEpoch ~/ 1000 * 1000,
+      }),
   ];
 }
 
@@ -166,6 +204,111 @@ void main() {
       // e.g. the reflection added later: still the same session.
       await db.saveSession(s.withReflection(null));
       expect((await db.sessions()).single.clientSessionId, id);
+    });
+  });
+
+  group('download', () {
+    test('adds the web timer\'s sessions once, with their course', () async {
+      final remote = FakeRemote()..web.add(webLog(50, inWeek));
+
+      expect(await SessionSync.download(remote, db), 1);
+      final s = (await db.sessions()).single;
+      expect(s.start, inWeek);
+      expect(s.duration, const Duration(minutes: 30));
+      expect(s.mode, TimerMode.pomodoro);
+      expect(s.courseId, 2);
+      expect(s.clientSessionId, isNull);
+      expect(await db.unsyncedSessions(), isEmpty);
+
+      expect(await SessionSync.download(remote, db), 0);
+      expect(await db.sessions(), hasLength(1));
+    });
+
+    test('adds a session of another device with its periods', () async {
+      final remote = FakeRemote();
+      DateTime at(int minute) => inWeek.add(Duration(minutes: minute));
+      final other = FocusSession(
+        start: at(0),
+        mode: TimerMode.flowtime,
+        clientSessionId: 'other-device',
+        periods: [
+          FocusPeriod(start: at(0), end: at(20), pickedUp: false),
+          FocusPeriod(start: at(20), end: at(22), pickedUp: true),
+          // pause from 22 to 30
+          FocusPeriod(start: at(30), end: at(40), pickedUp: false),
+        ],
+      );
+      await remote.saveStudyLog(StudyLog.fromSession(other, sheetId: 3));
+
+      expect(await SessionSync.download(remote, db), 1);
+      final s = (await db.sessions()).single;
+      expect(s.clientSessionId, 'other-device');
+      expect(s.mode, TimerMode.flowtime);
+      expect(s.courseId, 2);
+      expect(
+        [for (final p in s.periods) (p.start, p.end, p.pickedUp)],
+        [
+          (at(0), at(20), false),
+          (at(20), at(22), true),
+          (at(30), at(40), false),
+        ],
+      );
+
+      // The web app has it already: not uploaded back.
+      expect(await SessionSync.upload(remote, db), (
+        uploaded: 0,
+        withoutSheet: 0,
+        refused: 0,
+      ));
+      expect(remote.saves, 1);
+    });
+
+    test('an uploaded session isn\'t added a second time', () async {
+      final remote = FakeRemote();
+      await db.saveSession(session(inWeek, courseId: 2));
+      await SessionSync.upload(remote, db);
+
+      expect(await SessionSync.download(remote, db), 0);
+      expect(await db.sessions(), hasLength(1));
+    });
+
+    test('links a session whose upload went through without the id', () async {
+      final remote = FakeRemote();
+      // Not on a whole second: the web app's copy starts earlier.
+      await db.saveSession(
+        session(inWeek.add(const Duration(milliseconds: 623)), courseId: 2),
+      );
+      final local = (await db.unsyncedSessions()).single;
+      await remote.saveStudyLog(StudyLog.fromSession(local, sheetId: 3));
+
+      expect(await SessionSync.download(remote, db), 0);
+      expect(await db.sessions(), hasLength(1));
+      expect(await db.unsyncedSessions(), isEmpty);
+      expect((await SessionSync.upload(remote, db)).uploaded, 0);
+      expect(remote.saves, 1);
+    });
+
+    test('a session deleted here doesn\'t come back', () async {
+      final remote = FakeRemote();
+      final s = session(inWeek, courseId: 2);
+      await db.saveSession(s);
+      await SessionSync.upload(remote, db);
+      await db.deleteSession(s);
+
+      expect(await SessionSync.download(remote, db), 0);
+      expect(await db.sessions(), isEmpty);
+    });
+
+    test('a session starting in the same millisecond as one here is added '
+        'a millisecond later', () async {
+      final remote = FakeRemote()..web.add(webLog(50, inWeek));
+      await db.saveSession(session(inWeek, courseId: 2));
+
+      expect(await SessionSync.download(remote, db), 1);
+      expect(
+        [for (final s in await db.sessions()) s.start],
+        [inWeek.add(const Duration(milliseconds: 1)), inWeek],
+      );
     });
   });
 

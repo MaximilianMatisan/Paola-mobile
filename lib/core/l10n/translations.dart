@@ -176,7 +176,7 @@ abstract class Translations {
   String get pickedUp;
   String get syncData;
   String get syncNotConnected;
-  String syncDone(int uploaded);
+  String syncDone(int downloaded, int uploaded);
   String syncWithoutSheet(int count);
   String syncRefused(int count);
   String syncFailed(String error);
@@ -435,9 +435,8 @@ class TranslationsDe extends Translations {
   final pickedUp = 'Handy aufgehoben';
   final syncData = 'Synchronisiere Daten mit Webapp';
   final syncNotConnected = 'Verbinde zuerst die Web-App in den Einstellungen.';
-  String syncDone(int uploaded) => uploaded == 1
-      ? 'Synchronisiert: 1 Sitzung hochgeladen.'
-      : 'Synchronisiert: $uploaded Sitzungen hochgeladen.';
+  String syncDone(int downloaded, int uploaded) =>
+      'Synchronisiert: $downloaded neu von der Web-App, $uploaded hochgeladen.';
   String syncWithoutSheet(int count) => count == 1
       ? '1 Sitzung liegt in keiner Woche eines Übungsblatts und bleibt nur auf dem Gerät.'
       : '$count Sitzungen liegen in keiner Woche eines Übungsblatts und bleiben nur auf dem Gerät.';
@@ -745,9 +744,8 @@ class TranslationsEn extends Translations {
   final pickedUp = 'Picked up';
   final syncData = 'Synchronize with data on web-app';
   final syncNotConnected = 'Connect the web app in the settings first.';
-  String syncDone(int uploaded) => uploaded == 1
-      ? 'Synced: 1 session uploaded.'
-      : 'Synced: $uploaded sessions uploaded.';
+  String syncDone(int downloaded, int uploaded) =>
+      'Synced: $downloaded new from the web app, $uploaded uploaded.';
   String syncWithoutSheet(int count) => count == 1
       ? '1 session is in no exercise sheet\'s week and stays on this device only.'
       : '$count sessions are in no exercise sheet\'s week and stay on this device only.';
