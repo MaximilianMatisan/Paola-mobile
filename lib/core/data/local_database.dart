@@ -284,15 +284,10 @@ class LocalDatabase {
   }
 
   /// The web app saved the session [clientSessionId] as its study_log row
-  /// [serverId], in the course [courseId] (stored here too, for a session
-  /// that had none).
-  Future<void> markSaved(
-    String clientSessionId,
-    int serverId, {
-    required int courseId,
-  }) => _open.update(
+  /// [serverId].
+  Future<void> markSaved(String clientSessionId, int serverId) => _open.update(
     _sessions,
-    {'server_id': serverId, 'pending': 0, 'course_id': courseId},
+    {'server_id': serverId, 'pending': 0},
     where: 'client_session_id = ?',
     whereArgs: [clientSessionId],
   );

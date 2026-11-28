@@ -2,8 +2,9 @@
 // interruptions and reflection: what /api/study_log/save takes and
 // /api/study_log/mine returns. The session sync exchanges these.
 //
-// The app sends a session with its course and the day it started here; the
-// web app puts it under the sheet of that course that is active on that day.
+// The app sends a session with its course, if it has one, and the day it
+// started here; the web app puts it under the sheet of that course that is
+// active on that day, or under no sheet if there is none.
 //
 // The app records a session as periods in which the phone lay still or was
 // picked up; the gaps between them are pauses. The web app stores the
@@ -77,10 +78,12 @@ class StudyLog {
   /// Null for sessions of the web timer.
   final String? clientSessionId;
 
-  /// Sheet the web app put the session under; null before it has it.
+  /// Sheet the web app put the session under; null before it has it, and if
+  /// the session lies on no sheet.
   final int? sheetId;
 
-  final int courseId;
+  /// Null if the session has no course.
+  final int? courseId;
 
   /// Start and end of the session; the span includes pauses.
   final DateTime start;
@@ -108,9 +111,9 @@ class StudyLog {
     this.reflection = const [],
   });
 
-  /// [session] of this app in the course [courseId]: picked-up periods become
-  /// picked_up interruptions, gaps between periods pauses.
-  factory StudyLog.fromSession(FocusSession session, {required int courseId}) {
+  /// [session] of this app: picked-up periods become picked_up
+  /// interruptions, gaps between periods pauses.
+  factory StudyLog.fromSession(FocusSession session) {
     final periods = [...session.periods]
       ..sort((a, b) => a.start.compareTo(b.start));
     final interruptions = <StudyLogInterruption>[];
@@ -143,7 +146,7 @@ class StudyLog {
         : session.start;
     return StudyLog(
       clientSessionId: session.clientSessionId,
-      courseId: courseId,
+      courseId: session.courseId,
       start: start,
       end: end ?? start,
       duration: session.duration,
@@ -162,7 +165,7 @@ class StudyLog {
       id: (json['id'] as num).toInt(),
       clientSessionId: json['client_session_id'] as String?,
       sheetId: (json['sheet_id'] as num?)?.toInt(),
-      courseId: (json['course_id'] as num).toInt(),
+      courseId: (json['course_id'] as num?)?.toInt(),
       start: _time(json['start']),
       end: _time(json['end']),
       duration: Duration(seconds: (json['duration'] as num).toInt()),
