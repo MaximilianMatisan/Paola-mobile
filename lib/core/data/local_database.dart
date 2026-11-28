@@ -10,7 +10,7 @@
 //   session_start      ms since epoch, identifies the session on the device
 //   client_session_id  UUID given when the session is first saved here; the
 //                      web app's study_log keys the app's sessions by it.
-//                      NULL for sessions that come from the web app.
+//                      NULL for sessions of the web timer.
 //   server_id          id of the session's study_log row, NULL while the web
 //                      app doesn't have it
 //   timer_mode         stopwatch / pomodoro / flowtime
@@ -291,6 +291,69 @@ class LocalDatabase {
     where: 'client_session_id = ?',
     whereArgs: [clientSessionId],
   );
+
+  /// Adds the sessions of the web app ([serverId]: id of its study_log row)
+  /// that aren't on this device yet. A session recorded here that the web
+  /// app saved without its id arriving here is recognised by its
+  /// client_session_id and only gets the id. Sessions already here stay as
+  /// they are, deleted ones stay deleted. Returns how many were added.
+  Future<int> addServerSessions(
+    List<({int serverId, FocusSession session})> sessions,
+  ) async {
+    var added = 0;
+    await _open.transaction((txn) async {
+      final known = {
+        for (final r in await txn.query(
+          _sessions,
+          columns: ['server_id'],
+          where: 'server_id IS NOT NULL',
+        ))
+          r['server_id'] as int,
+      };
+      for (final (:serverId, :session) in sessions) {
+        if (known.contains(serverId)) continue;
+        if (session.clientSessionId case final id?) {
+          final mine = await txn.query(
+            _sessions,
+            columns: ['server_id'],
+            where: 'client_session_id = ?',
+            whereArgs: [id],
+          );
+          if (mine.isNotEmpty) {
+            if (mine.single['server_id'] == null) {
+              await txn.update(
+                _sessions,
+                {'server_id': serverId},
+                where: 'client_session_id = ?',
+                whereArgs: [id],
+              );
+            }
+            continue;
+          }
+        }
+        // session_start identifies a session here: one from elsewhere that
+        // starts in the same millisecond as one here moves by a millisecond.
+        var start = session.start.millisecondsSinceEpoch;
+        while ((await txn.query(
+          _sessions,
+          columns: ['session_start'],
+          where: 'session_start = ?',
+          whereArgs: [start],
+        )).isNotEmpty) {
+          start++;
+        }
+        await txn.insert(_sessions, {
+          ..._toRow(session),
+          'session_start': start,
+          'server_id': serverId,
+          'pending': 0,
+        });
+        added++;
+      }
+    });
+    if (added > 0) sessionsChanged.value++;
+    return added;
+  }
 
   /// All sheets the web app sent, of every course, without tasks. Only these
   /// exist in its database, so only these can take a session.

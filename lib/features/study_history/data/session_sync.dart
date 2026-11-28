@@ -1,17 +1,26 @@
 // Sync of the timer sessions with the web app, started by the sync button in
-// the history. So far it only uploads:
+// the history. A sync first fetches the courses and sheets, then downloads,
+// then uploads:
 //
-// Every session recorded here that the web app doesn't have yet goes to
-// /api/study_log/save, under the sheet whose week contains it: a sheet of the
-// session's course, or for a session without a course one of the selected
-// course (else of any course). The web app answers with the id of its
-// study_log row, which marks the session as uploaded. Its client_session_id
-// makes uploading it again harmless: the web app then updates the session it
-// already has instead of creating it twice.
+// Download: /api/study_log/mine returns all sessions the web app has. Those
+// not on this device yet are added: sessions of the web timer, of other
+// devices, or of this one before it was reinstalled. Their interruptions
+// become periods again (StudyLog.toSession). A session recorded here is
+// recognised by its client_session_id, one of the web timer by the id of its
+// study_log row. Sessions already here stay as they are; changes and deletes
+// made on the web app don't reach the device yet.
+//
+// Upload: every session recorded here that the web app doesn't have yet goes
+// to /api/study_log/save, under the sheet whose week contains it: a sheet of
+// the session's course, or for a session without a course one of the
+// selected course (else of any course). The web app answers with the id of
+// its study_log row, which marks the session as uploaded. Its
+// client_session_id makes uploading it again harmless: the web app then
+// updates the session it already has instead of creating it twice.
 //
 // Not uploaded:
 //  * sessions that no sheet's week contains: study_log needs a sheet, so they
-//    stay on the device (counted in SyncResult.withoutSheet);
+//    stay on the device (counted in UploadResult.withoutSheet);
 //  * sessions shorter than a second: the web app refuses a duration of 0;
 //  * deleted sessions.
 
@@ -27,7 +36,16 @@ import 'package:paola_mobile/features/timer/models/focus_session.dart';
 
 /// [withoutSheet]: sessions that stay on the device because no sheet's week
 /// contains them. [refused]: sessions the web app turned down.
-typedef SyncResult = ({int uploaded, int withoutSheet, int refused});
+typedef UploadResult = ({int uploaded, int withoutSheet, int refused});
+
+/// [downloaded]: sessions of the web app added on this device; the others as
+/// in [UploadResult].
+typedef SyncResult = ({
+  int downloaded,
+  int uploaded,
+  int withoutSheet,
+  int refused,
+});
 
 class SessionSync {
   SessionSync._();
@@ -35,9 +53,10 @@ class SessionSync {
 
   Future<SyncResult>? _running;
 
-  /// Fetches the courses and sheets, then uploads the sessions. Throws an
-  /// [ApiException] without a web app connection, and whatever the requests
-  /// throw if the web app can't be reached. Calls while a sync runs share it.
+  /// Fetches the courses and sheets, then downloads and uploads the
+  /// sessions. Throws an [ApiException] without a web app connection, and
+  /// whatever the requests throw if the web app can't be reached. Calls
+  /// while a sync runs share it.
   Future<SyncResult> sync() =>
       _running ??= _sync().whenComplete(() => _running = null);
 
@@ -53,16 +72,35 @@ class SessionSync {
     if (!api.loggedIn) {
       throw ApiException(message: AppLanguage.t.webAppSessionExpired);
     }
-    return upload(
+    final db = LocalDatabase.instance;
+    // Download first: it links sessions whose upload went through without
+    // the id arriving, so they aren't uploaded again.
+    final downloaded = await download(api, db);
+    final up = await upload(
       api,
-      LocalDatabase.instance,
+      db,
       preferredCourseId: courses.selectedCourseId.value,
     );
+    return (
+      downloaded: downloaded,
+      uploaded: up.uploaded,
+      withoutSheet: up.withoutSheet,
+      refused: up.refused,
+    );
+  }
+
+  /// The download itself; returns how many sessions were added.
+  @visibleForTesting
+  static Future<int> download(StudyLogRemote remote, LocalDatabase db) async {
+    final logs = await remote.studyLogs();
+    return db.addServerSessions([
+      for (final log in logs) (serverId: log.id!, session: log.toSession()),
+    ]);
   }
 
   /// The upload itself, without fetching the courses first.
   @visibleForTesting
-  static Future<SyncResult> upload(
+  static Future<UploadResult> upload(
     StudyLogRemote remote,
     LocalDatabase db, {
     int? preferredCourseId,

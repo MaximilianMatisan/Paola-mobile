@@ -31,7 +31,7 @@ class _SyncDataButtonState extends State<SyncDataButton> {
       final t = context.t;
       _showMessage(
         [
-          t.syncDone(r.uploaded),
+          t.syncDone(r.downloaded, r.uploaded),
           if (r.withoutSheet > 0) t.syncWithoutSheet(r.withoutSheet),
           if (r.refused > 0) t.syncRefused(r.refused),
         ].join('\n'),
@@ -62,7 +62,7 @@ class _SyncDataButtonState extends State<SyncDataButton> {
     return Tooltip(
       message: context.t.syncData,
       child: Material(
-        color: context.colors.surface,
+      color: context.colors.surface,
         shape: shape,
         child: InkWell(
           customBorder: shape,
