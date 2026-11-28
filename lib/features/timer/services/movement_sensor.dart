@@ -4,7 +4,10 @@
 // Motion is the change of the acceleration vector between two samples
 // (|a_now - a_before|), independent of how the phone lies. Sustained motion
 // starts a 10 s countdown; if the phone settles again the countdown is
-// cancelled, otherwise [onTimeout] fires (the timer then pauses).
+// cancelled, otherwise [onTimeout] fires (the timer then pauses). After the
+// visible countdown reaches 0 there are [hiddenGraceSeconds] more seconds
+// (not shown, the display stays at 0) in which putting the phone down still
+// cancels the pause.
 //
 // While monitoring, the running time is recorded as gapless periods
 // (still / picked up), which are saved as the session's timeline.
@@ -25,6 +28,10 @@ class MovementSensor extends ChangeNotifier {
   final VoidCallback onTimeout;
 
   static const countdownSeconds = 10;
+
+  /// Extra seconds after the visible countdown reached 0 before the timer
+  /// actually pauses. Not shown to the user.
+  static const hiddenGraceSeconds = 5;
 
   /// Max change of the acceleration vector (m/s²) between two samples that
   /// still counts as "lying still"; small bumps on the table stay below it.
@@ -53,10 +60,17 @@ class MovementSensor extends ChangeNotifier {
   /// False if the device has no (working) accelerometer.
   bool available = true;
 
-  /// Seconds left before the timer pauses; null while the phone lies still.
-  int? countdown;
+  /// Seconds left including the hidden grace period; null while the phone
+  /// lies still.
+  int? _remaining;
 
-  bool get pickedUp => countdown != null;
+  /// Seconds shown before the timer pauses (stays at 0 during the hidden
+  /// grace period); null while the phone lies still.
+  int? get countdown => _remaining == null
+      ? null
+      : (_remaining! - hiddenGraceSeconds).clamp(0, countdownSeconds);
+
+  bool get pickedUp => _remaining != null;
 
   /// Starts monitoring; the phone is assumed to lie still at first.
   void start() {
@@ -93,7 +107,7 @@ class MovementSensor extends ChangeNotifier {
     _closePeriod(DateTime.now(), pickedUp: pickedUp);
     if (at != null) _cutOff(at);
     _periodStart = null;
-    countdown = null;
+    _remaining = null;
     _prevX = _prevY = _prevZ = null;
     _movingSince = _lastMotion = null;
     notifyListeners();
@@ -147,17 +161,17 @@ class MovementSensor extends ChangeNotifier {
 
   void _startCountdown(DateTime since) {
     _closePeriod(since, pickedUp: false);
-    countdown = countdownSeconds;
+    _remaining = countdownSeconds + hiddenGraceSeconds;
     _countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       final lastMotion = _lastMotion!;
       if (DateTime.now().difference(lastMotion) >= _settleTime) {
         // Put down again in time: the pick-up ends with the last motion.
         _countdownTimer?.cancel();
         _closePeriod(lastMotion, pickedUp: true);
-        countdown = null;
+        _remaining = null;
       } else {
-        countdown = countdown! - 1;
-        if (countdown! <= 0) {
+        _remaining = _remaining! - 1;
+        if (_remaining! <= 0) {
           onTimeout();
           return;
         }

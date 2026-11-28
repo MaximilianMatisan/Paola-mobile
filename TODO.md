@@ -17,7 +17,7 @@
 * [ ] pomodoro vs stopwatch als default preference
 * [ ] über zeitstrahle balkenstiagramm aktuelle woche
 * [x] auf timer tippen können zum starten/pause
-* [ ] 5 sekunden extra die nicht angezeigt werden
+* [x] 5 sekunden extra die nicht angezeigt werden
 * [ ] benachrichtungen einstellungen
 * [ ] charts merge into the main branch
 * [ ] beim wieder hinlegen evtl. ohne nahcfragen wieder starten
