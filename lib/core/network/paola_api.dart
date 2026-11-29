@@ -53,7 +53,7 @@ class AppUser {
   );
 }
 
-class PaolaApi implements StudyLogRemote {
+class PaolaApi {
   PaolaApi._();
   static final PaolaApi instance = PaolaApi._();
 
@@ -303,7 +303,6 @@ class PaolaApi implements StudyLogRemote {
 
   /// All study sessions of the user, from the web timer and from this app.
   /// see /api/study_log/mine of paola web app
-  @override
   Future<List<StudyLog>> studyLogs() async {
     final body = await _get('/api/study_log/mine');
     return [
@@ -314,15 +313,14 @@ class PaolaApi implements StudyLogRemote {
 
   /// Creates [log] or updates it by its client session id; returns the id
   /// of its study_log row. see /api/study_log/save of paola web app
-  @override
   Future<int> saveStudyLog(StudyLog log) async {
     final body = await _post('/api/study_log/save', log.toSaveJson());
     return (body['id'] as num).toInt();
   }
 
-  /// Deletes the user's study_log rows [ids]; returns how many the web app
-  /// deleted. see /api/study_log/delete of paola web app
-  @override
+  /// Deletes the user's study_log rows [ids], skipping ids the web app
+  /// doesn't have; returns how many it deleted. see /api/study_log/delete of
+  /// paola web app
   Future<int> deleteStudyLogs(List<int> ids) async {
     final body = await _post('/api/study_log/delete', {'ids': ids});
     return (body['deleted'] as num).toInt();

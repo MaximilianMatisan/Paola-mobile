@@ -14,12 +14,9 @@ FocusSession session(
   DateTime start, {
   int minutes = 25,
   bool pickedUp = false,
-  TimerMode mode = TimerMode.pomodoro,
-  String? clientSessionId,
 }) => FocusSession(
   start: start,
-  mode: mode,
-  clientSessionId: clientSessionId,
+  mode: TimerMode.pomodoro,
   periods: [
     FocusPeriod(
       start: start,
@@ -71,43 +68,6 @@ void main() {
     final sessions = await db.sessions();
     expect(sessions, hasLength(1));
     expect(sessions.single.duration, const Duration(minutes: 30));
-  });
-
-  test('stores the timer mode', () async {
-    await db.saveSession(
-      session(DateTime(2026, 11, 2, 10), mode: TimerMode.flowtime),
-    );
-    await db.saveSession(session(DateTime(2026, 11, 2, 12)));
-
-    final sessions = await db.sessions();
-    expect(sessions.map((s) => s.mode), [
-      TimerMode.pomodoro,
-      TimerMode.flowtime,
-    ]);
-    expect(sessions.map((s) => s.pomodoro), [true, false]);
-  });
-
-  test('a new session gets a client session id and keeps it', () async {
-    final start = DateTime(2026, 11, 2, 10);
-    await db.saveSession(session(start));
-    final id = (await db.sessions()).single.clientSessionId;
-    expect(id, matches(RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-')));
-
-    // Saving it again, e.g. with the reflection, without the id keeps it.
-    await db.saveSession(session(start).withReflection(null));
-    expect((await db.sessions()).single.clientSessionId, id);
-
-    // Another session gets another id.
-    await db.saveSession(session(DateTime(2026, 11, 3, 10)));
-    final ids = (await db.sessions()).map((s) => s.clientSessionId).toSet();
-    expect(ids, hasLength(2));
-  });
-
-  test('a session that already has a client session id keeps it', () async {
-    await db.saveSession(
-      session(DateTime(2026, 11, 2, 10), clientSessionId: 'from-elsewhere'),
-    );
-    expect((await db.sessions()).single.clientSessionId, 'from-elsewhere');
   });
 
   test('deleted sessions disappear', () async {

@@ -31,7 +31,6 @@
 // second (the web app refuses a duration of 0) and deleted sessions are
 // never uploaded.
 
-import 'package:flutter/foundation.dart';
 import 'package:paola_mobile/core/data/local_database.dart';
 import 'package:paola_mobile/core/l10n/app_language.dart';
 import 'package:paola_mobile/core/network/api_exception.dart';
@@ -75,9 +74,9 @@ class SessionSync {
     final db = LocalDatabase.instance;
     // Download first: it links sessions whose upload went through without
     // the id arriving, so they aren't uploaded again.
-    final downloaded = await download(api, db);
-    final deleted = await deleteOnServer(api, db);
-    final up = await upload(api, db);
+    final downloaded = await _download(api, db);
+    final deleted = await _deleteOnServer(api, db);
+    final up = await _upload(api, db);
     return (
       downloaded: downloaded,
       deleted: deleted,
@@ -86,10 +85,9 @@ class SessionSync {
     );
   }
 
-  /// The download itself; returns how many sessions were added.
-  @visibleForTesting
-  static Future<int> download(StudyLogRemote remote, LocalDatabase db) async {
-    final logs = await remote.studyLogs();
+  /// Returns how many sessions were added.
+  static Future<int> _download(PaolaApi api, LocalDatabase db) async {
+    final logs = await api.studyLogs();
     return db.addServerSessions([
       for (final log in logs) (serverId: log.id!, session: log.toSession()),
     ]);
@@ -99,34 +97,25 @@ class SessionSync {
   /// LocalDatabase.removeDeleted up to 999.
   static const _deleteBatch = 500;
 
-  /// The deleting itself; returns how many sessions the web app deleted.
-  @visibleForTesting
-  static Future<int> deleteOnServer(
-    StudyLogRemote remote,
-    LocalDatabase db,
-  ) async {
+  /// Returns how many sessions the web app deleted.
+  static Future<int> _deleteOnServer(PaolaApi api, LocalDatabase db) async {
     final ids = await db.deletedServerIds();
     var deleted = 0;
     for (var i = 0; i < ids.length; i += _deleteBatch) {
       final batch = ids.skip(i).take(_deleteBatch).toList();
-      deleted += await remote.deleteStudyLogs(batch);
+      deleted += await api.deleteStudyLogs(batch);
       await db.removeDeleted(batch);
     }
     return deleted;
   }
 
-  /// The upload itself, without sending the pending course joins first.
-  @visibleForTesting
-  static Future<UploadResult> upload(
-    StudyLogRemote remote,
-    LocalDatabase db,
-  ) async {
+  static Future<UploadResult> _upload(PaolaApi api, LocalDatabase db) async {
     var uploaded = 0;
     var refused = 0;
     for (final session in await db.unsyncedSessions()) {
       if (session.duration.inSeconds < 1) continue;
       try {
-        final id = await remote.saveStudyLog(StudyLog.fromSession(session));
+        final id = await api.saveStudyLog(StudyLog.fromSession(session));
         await db.markSaved(session.clientSessionId!, id);
         uploaded++;
       } on ApiException catch (e) {
