@@ -32,6 +32,7 @@ class _SyncDataButtonState extends State<SyncDataButton> {
       _showMessage(
         [
           t.syncDone(r.downloaded, r.uploaded),
+          if (r.deleted > 0) t.syncDeleted(r.deleted),
           if (r.refused > 0) t.syncRefused(r.refused),
         ].join('\n'),
       );

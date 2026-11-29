@@ -68,8 +68,11 @@ class FakeRemote implements StudyLogRemote {
   /// Client session ids the web app turns down with this status.
   final refuse = <String, int>{};
 
-  /// Thrown on every save, e.g. to simulate no connection.
+  /// Thrown on every save and delete, e.g. to simulate no connection.
   Object? failure;
+
+  /// The ids of each delete request.
+  final deleteRequests = <List<int>>[];
 
   @override
   Future<int> saveStudyLog(StudyLog log) async {
@@ -94,6 +97,17 @@ class FakeRemote implements StudyLogRemote {
     final id = saved[log.clientSessionId]?['id'] as int? ?? 100 + saved.length;
     saved[log.clientSessionId!] = {...body, 'id': id, 'sheet_id': sheetId};
     return id;
+  }
+
+  /// Like delete.ts: deletes the sessions it has and skips the other ids.
+  @override
+  Future<int> deleteStudyLogs(List<int> ids) async {
+    if (failure case final f?) throw f;
+    deleteRequests.add(ids);
+    final before = saved.length + web.length;
+    saved.removeWhere((_, s) => ids.contains(s['id']));
+    web.removeWhere((log) => ids.contains(log.id));
+    return before - saved.length - web.length;
   }
 
   /// The saved sessions come back like from the web app: start and end in
@@ -239,6 +253,125 @@ void main() {
       // e.g. the reflection added later: still the same session.
       await db.saveSession(s.withReflection(null));
       expect((await db.sessions()).single.clientSessionId, id);
+    });
+  });
+
+  group('delete', () {
+    /// Saves a session in course 2 at [start] and uploads it.
+    Future<FocusSession> uploaded(FakeRemote remote, DateTime start) async {
+      await db.saveSession(session(start, courseId: 2));
+      await SessionSync.upload(remote, db);
+      return (await db.sessions()).firstWhere((s) => s.start == start);
+    }
+
+    test('a session deleted here is deleted on the web app, then removed '
+        'here', () async {
+      final remote = FakeRemote();
+      final s = await uploaded(remote, inWeek);
+      final serverId = remote.saved.values.single['id'] as int;
+      await db.deleteSession(s);
+      expect(await db.deletedServerIds(), [serverId]);
+
+      expect(await SessionSync.deleteOnServer(remote, db), 1);
+      expect(remote.deleteRequests, [
+        [serverId],
+      ]);
+      expect(remote.saved, isEmpty);
+      expect(await db.deletedServerIds(), isEmpty);
+
+      // Nothing left to delete, and nothing comes back.
+      expect(await SessionSync.deleteOnServer(remote, db), 0);
+      expect(remote.deleteRequests, hasLength(1));
+      expect(await SessionSync.download(remote, db), 0);
+      expect(await db.sessions(), isEmpty);
+    });
+
+    test(
+      'a session of the web timer deleted here is deleted there too',
+      () async {
+        final remote = FakeRemote()..web.add(webLog(50, inWeek));
+        await SessionSync.download(remote, db);
+        await db.deleteSession((await db.sessions()).single);
+
+        expect(await SessionSync.deleteOnServer(remote, db), 1);
+        expect(remote.web, isEmpty);
+        expect(await db.deletedServerIds(), isEmpty);
+      },
+    );
+
+    test('a session the web app never had sends nothing', () async {
+      final remote = FakeRemote();
+      final s = session(inWeek, courseId: 2);
+      await db.saveSession(s);
+      await db.deleteSession(s);
+
+      expect(await SessionSync.deleteOnServer(remote, db), 0);
+      expect(remote.deleteRequests, isEmpty);
+    });
+
+    test('only deleted sessions are deleted', () async {
+      final remote = FakeRemote();
+      final gone = await uploaded(remote, inWeek);
+      await uploaded(remote, inWeek.add(const Duration(hours: 1)));
+      await db.deleteSession(gone);
+
+      expect(await SessionSync.deleteOnServer(remote, db), 1);
+      expect(remote.saved, hasLength(1));
+      expect(await db.sessions(), hasLength(1));
+    });
+
+    test(
+      'one the web app no longer has is removed here all the same',
+      () async {
+        final remote = FakeRemote();
+        final s = await uploaded(remote, inWeek);
+        remote.saved.clear();
+        await db.deleteSession(s);
+
+        expect(await SessionSync.deleteOnServer(remote, db), 0);
+        expect(await db.deletedServerIds(), isEmpty);
+      },
+    );
+
+    test(
+      'without a connection deleted sessions stay marked and hidden',
+      () async {
+        final remote = FakeRemote();
+        final s = await uploaded(remote, inWeek);
+        await db.deleteSession(s);
+        remote.failure = const SocketException('no route to host');
+
+        await expectLater(
+          SessionSync.deleteOnServer(remote, db),
+          throwsA(isA<SocketException>()),
+        );
+        expect(await db.deletedServerIds(), hasLength(1));
+        // The download still knows it and doesn't bring it back.
+        expect(await SessionSync.download(remote, db), 0);
+        expect(await db.sessions(), isEmpty);
+
+        remote.failure = null;
+        expect(await SessionSync.deleteOnServer(remote, db), 1);
+        expect(await db.deletedServerIds(), isEmpty);
+      },
+    );
+
+    test('many deleted sessions go in requests of 500', () async {
+      final remote = FakeRemote();
+      for (var i = 0; i < 1001; i++) {
+        await db.saveSession(
+          session(inWeek.add(Duration(minutes: i)), courseId: 2),
+        );
+      }
+      await SessionSync.upload(remote, db);
+      for (final s in await db.sessions()) {
+        await db.deleteSession(s);
+      }
+
+      expect(await SessionSync.deleteOnServer(remote, db), 1001);
+      expect([for (final r in remote.deleteRequests) r.length], [500, 500, 1]);
+      expect(remote.saved, isEmpty);
+      expect(await db.deletedServerIds(), isEmpty);
     });
   });
 
