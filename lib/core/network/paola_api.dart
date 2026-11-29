@@ -15,6 +15,7 @@
 //   GET  /api/study_log/byOwner -> { logs: [{start, duration, ...}] }
 //   GET  /api/study_log/mine -> { sessions: [{id, client_session_id, start, ..., interruptions, reflection}] }
 //   POST /api/study_log/save {client_session_id, course_id (or null), local_date, start, end, duration, timer_mode, ...} -> { id, sheet_id (or null) }
+//   POST /api/study_log/delete {ids} -> { deleted }
 //   POST /api/user/update   {id, nickname}
 //   GET  /api/user/preferences -> { preferences: {dark_mode, language, ...} }
 //   POST /api/user/preferences {all preference flags}
@@ -317,6 +318,14 @@ class PaolaApi implements StudyLogRemote {
   Future<int> saveStudyLog(StudyLog log) async {
     final body = await _post('/api/study_log/save', log.toSaveJson());
     return (body['id'] as num).toInt();
+  }
+
+  /// Deletes the user's study_log rows [ids]; returns how many the web app
+  /// deleted. see /api/study_log/delete of paola web app
+  @override
+  Future<int> deleteStudyLogs(List<int> ids) async {
+    final body = await _post('/api/study_log/delete', {'ids': ids});
+    return (body['deleted'] as num).toInt();
   }
 
   /// All courses the user is a member of, in any role, as the web app

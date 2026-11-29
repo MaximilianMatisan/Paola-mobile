@@ -177,6 +177,7 @@ abstract class Translations {
   String get syncData;
   String get syncNotConnected;
   String syncDone(int downloaded, int uploaded);
+  String syncDeleted(int count);
   String syncRefused(int count);
   String syncFailed(String error);
   String get paused;
@@ -436,6 +437,9 @@ class TranslationsDe extends Translations {
   final syncNotConnected = 'Verbinde zuerst die Web-App in den Einstellungen.';
   String syncDone(int downloaded, int uploaded) =>
       'Synchronisiert: $downloaded neu von der Web-App, $uploaded hochgeladen.';
+  String syncDeleted(int count) => count == 1
+      ? '1 gelöschte Sitzung auch in der Web-App gelöscht.'
+      : '$count gelöschte Sitzungen auch in der Web-App gelöscht.';
   String syncRefused(int count) => count == 1
       ? '1 Sitzung hat die Web-App abgelehnt.'
       : '$count Sitzungen hat die Web-App abgelehnt.';
@@ -742,6 +746,9 @@ class TranslationsEn extends Translations {
   final syncNotConnected = 'Connect the web app in the settings first.';
   String syncDone(int downloaded, int uploaded) =>
       'Synced: $downloaded new from the web app, $uploaded uploaded.';
+  String syncDeleted(int count) => count == 1
+      ? '1 deleted session also deleted in the web app.'
+      : '$count deleted sessions also deleted in the web app.';
   String syncRefused(int count) => count == 1
       ? 'The web app refused 1 session.'
       : 'The web app refused $count sessions.';

@@ -1,5 +1,5 @@
 // Sync of the timer sessions with the web app, started by the sync button in
-// the history. A sync first fetches the courses, then downloads, then
+// the history. A sync first fetches the courses, then downloads, deletes and
 // uploads:
 //
 // Download: /api/study_log/mine returns all sessions the web app has. Those
@@ -9,6 +9,12 @@
 // recognised by its client_session_id, one of the web timer by the id of its
 // study_log row. Sessions already here stay as they are; changes and deletes
 // made on the web app don't reach the device yet.
+//
+// Delete: a session deleted here that the web app has stays marked in the
+// local database (LocalDatabase.deleteSession). The sync sends its id to
+// /api/study_log/delete, which deletes it on the web app as well, also if it
+// came from the web timer. Once the web app has answered, the session is
+// removed here for good; ids the web app no longer has count as done.
 //
 // Upload: every session recorded here that the web app doesn't have yet goes
 // to /api/study_log/save with its course, if it has one, and the day it
@@ -36,9 +42,10 @@ import 'package:paola_mobile/features/study_history/models/study_log.dart';
 /// [refused]: sessions the web app turned down; they stay on the device.
 typedef UploadResult = ({int uploaded, int refused});
 
-/// [downloaded]: sessions of the web app added on this device; the others as
-/// in [UploadResult].
-typedef SyncResult = ({int downloaded, int uploaded, int refused});
+/// [downloaded]: sessions of the web app added on this device; [deleted]:
+/// sessions deleted here that the web app deleted too; the others as in
+/// [UploadResult].
+typedef SyncResult = ({int downloaded, int deleted, int uploaded, int refused});
 
 class SessionSync {
   SessionSync._();
@@ -69,9 +76,11 @@ class SessionSync {
     // Download first: it links sessions whose upload went through without
     // the id arriving, so they aren't uploaded again.
     final downloaded = await download(api, db);
+    final deleted = await deleteOnServer(api, db);
     final up = await upload(api, db);
     return (
       downloaded: downloaded,
+      deleted: deleted,
       uploaded: up.uploaded,
       refused: up.refused,
     );
@@ -84,6 +93,26 @@ class SessionSync {
     return db.addServerSessions([
       for (final log in logs) (serverId: log.id!, session: log.toSession()),
     ]);
+  }
+
+  /// Ids per delete request: the web app takes up to 1000,
+  /// LocalDatabase.removeDeleted up to 999.
+  static const _deleteBatch = 500;
+
+  /// The deleting itself; returns how many sessions the web app deleted.
+  @visibleForTesting
+  static Future<int> deleteOnServer(
+    StudyLogRemote remote,
+    LocalDatabase db,
+  ) async {
+    final ids = await db.deletedServerIds();
+    var deleted = 0;
+    for (var i = 0; i < ids.length; i += _deleteBatch) {
+      final batch = ids.skip(i).take(_deleteBatch).toList();
+      deleted += await remote.deleteStudyLogs(batch);
+      await db.removeDeleted(batch);
+    }
+    return deleted;
   }
 
   /// The upload itself, without sending the pending course joins first.

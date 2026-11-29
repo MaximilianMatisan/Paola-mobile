@@ -292,6 +292,31 @@ class LocalDatabase {
     whereArgs: [clientSessionId],
   );
 
+  /// Server ids of the sessions deleted here that the web app still has,
+  /// oldest first.
+  Future<List<int>> deletedServerIds() async {
+    final rows = await _open.query(
+      _sessions,
+      columns: ['server_id'],
+      where: 'deleted = 1 AND server_id IS NOT NULL',
+      orderBy: 'session_start',
+    );
+    return [for (final r in rows) r['server_id'] as int];
+  }
+
+  /// The web app no longer has the deleted sessions [serverIds]: removes
+  /// what is left of them here. SQLite takes at most 999 ids at once.
+  Future<void> removeDeleted(List<int> serverIds) async {
+    if (serverIds.isEmpty) return;
+    await _open.delete(
+      _sessions,
+      where:
+          'deleted = 1 AND server_id IN '
+          '(${List.filled(serverIds.length, '?').join(', ')})',
+      whereArgs: serverIds,
+    );
+  }
+
   /// Adds the sessions of the web app ([serverId]: id of its study_log row)
   /// that aren't on this device yet. A session recorded here that the web
   /// app saved without its id arriving here is recognised by its
