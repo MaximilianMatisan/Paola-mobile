@@ -15,22 +15,6 @@ import 'package:paola_mobile/features/timer/models/focus_session.dart';
 import 'package:paola_mobile/features/timer/models/study_activity.dart';
 import 'package:paola_mobile/features/timer/models/timer_mode.dart';
 
-/// Where the session sync reads and writes study_log: PaolaApi, or a fake in
-/// tests.
-abstract interface class StudyLogRemote {
-  /// All study sessions of the user (GET /api/study_log/mine).
-  Future<List<StudyLog>> studyLogs();
-
-  /// Creates [log], or updates it if the web app already has its client
-  /// session id (POST /api/study_log/save). Returns its study_log id.
-  Future<int> saveStudyLog(StudyLog log);
-
-  /// Deletes the user's sessions with the study_log ids [ids], skipping ids
-  /// the web app doesn't have (POST /api/study_log/delete). Returns how many
-  /// it deleted.
-  Future<int> deleteStudyLogs(List<int> ids);
-}
-
 enum InterruptionKind {
   pickedUp('picked_up'),
   pause('pause');
