@@ -17,10 +17,8 @@
 // removed here for good; ids the web app no longer has count as done.
 //
 // Upload: every session recorded here that the web app doesn't have yet goes
-// to /api/study_log/save with its course, if it has one, and the day it
-// started here. The web app stores it under the sheet of that course that is
-// active on that day, or under no sheet if the session has no course or no
-// sheet of it is active then, and answers with the id of its study_log row,
+// to /api/study_log/save with its course, if it has one. The web app stores
+// it without sheet and exercise and answers with the id of its study_log row,
 // which marks the session as uploaded. Its client_session_id makes uploading
 // it again harmless: the web app then updates the session it already has
 // instead of creating it twice.

@@ -1,7 +1,7 @@
 # TODO
 
 * [ ] quelle von daten wissen -> sources tabelle oder ähnliches, erweiterbar
-* [ ] Timer-Sitzungen mit `study_log` der Web-App synchronisieren (`/api/study_log/save` und `/mine`)
+* [x] Timer-Sitzungen mit `study_log` der Web-App synchronisieren (`/api/study_log/save` und `/mine`)
 * [ ] offline funktionalität anschauen
   * [ ] SSO
   * [ ] login seite -> password ändern button, schickt email an armin, manuell zurückgesetzt
@@ -14,7 +14,7 @@
   * [ ] ablenkung auf aufgaben beziehen
 * [ ] kurs auswählen können, in einstellungen und auf timer seite, kurs nachträglich ändern können
 * [ ] statt home analysen
-* [ ] pomodoro vs stopwatch als default preference
+* [x] pomodoro vs stopwatch als default preference
 * [ ] über zeitstrahle balkenstiagramm aktuelle woche
 * [x] auf timer tippen können zum starten/pause
 * [x] 5 sekunden extra die nicht angezeigt werden
@@ -40,7 +40,7 @@
 ## 16.11.
 * [x] wechsel automatisch zu analyse tab nach timer tracking
 * [x] stopwatch als default auswahl auf timer screen
-* [ ] sync button für timer daten
+* [x] sync button für timer daten
 * [ ] Bewegungsdaten erheben wenn flutter app inaktiv
 * [x] alle daten die nicht von heute sind einklappen
 * [x] durchskippen zur letzten woche auf analyse tab möglich

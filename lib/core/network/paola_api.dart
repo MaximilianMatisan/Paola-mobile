@@ -14,7 +14,7 @@
 //   GET  /api/user/get      -> { user: {...} }
 //   GET  /api/study_log/byOwner -> { logs: [{start, duration, ...}] }
 //   GET  /api/study_log/mine -> { sessions: [{id, client_session_id, start, ..., interruptions, reflection}] }
-//   POST /api/study_log/save {client_session_id, course_id (or null), local_date, start, end, duration, timer_mode, ...} -> { id, sheet_id (or null) }
+//   POST /api/study_log/save {client_session_id, course_id (or null), start, end, duration, timer_mode, ...} -> { id }
 //   POST /api/study_log/delete {ids} -> { deleted }
 //   POST /api/user/update   {id, nickname}
 //   GET  /api/user/preferences -> { preferences: {dark_mode, language, ...} }
