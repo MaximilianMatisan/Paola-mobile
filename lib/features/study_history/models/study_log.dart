@@ -149,7 +149,6 @@ class StudyLog {
   /// A session of /api/study_log/mine. Interruptions and activities this app
   /// version doesn't know are left out.
   factory StudyLog.fromJson(Map<String, dynamic> json) {
-    final pomodoro = json['is_pomodoro'] == true;
     return StudyLog(
       id: (json['id'] as num).toInt(),
       clientSessionId: json['client_session_id'] as String?,
@@ -158,10 +157,9 @@ class StudyLog {
       start: _time(json['start']),
       end: _time(json['end']),
       duration: Duration(seconds: (json['duration'] as num).toInt()),
-      // The web timer stores no mode, only whether it was a pomodoro.
       mode:
           TimerMode.values.asNameMap()[json['timer_mode']] ??
-          (pomodoro ? TimerMode.pomodoro : TimerMode.stopwatch),
+          TimerMode.stopwatch,
       hadAhaMoment: json['had_aha_moment'] == true,
       interruptions: [
         for (final i in (json['interruptions'] as List?) ?? const [])
