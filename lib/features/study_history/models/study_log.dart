@@ -2,9 +2,8 @@
 // interruptions and reflection: what /api/study_log/save takes and
 // /api/study_log/mine returns. The session sync exchanges these.
 //
-// The app sends a session with its course, if it has one, and the day it
-// started here; the web app puts it under the sheet of that course that is
-// active on that day, or under no sheet if there is none.
+// The app sends a session with its course, if it has one; the web app stores
+// sessions of the app without sheet and exercise.
 //
 // The app records a session as periods in which the phone lay still or was
 // picked up; the gaps between them are pauses. The web app stores the
@@ -67,8 +66,7 @@ class StudyLog {
   /// Null for sessions of the web timer.
   final String? clientSessionId;
 
-  /// Sheet the web app put the session under; null before it has it, and if
-  /// the session lies on no sheet.
+  /// Sheet of a session of the web timer; null for sessions of this app.
   final int? sheetId;
 
   /// Null if the session has no course.
@@ -172,19 +170,10 @@ class StudyLog {
     );
   }
 
-  /// The day [start] falls on here, "YYYY-MM-DD": the web app picks the sheet
-  /// by it, as a sheet's dates are days in the course's time zone.
-  String get localDate {
-    final day = start.toLocal();
-    String two(int n) => '$n'.padLeft(2, '0');
-    return '${day.year}-${two(day.month)}-${two(day.day)}';
-  }
-
   /// Body of /api/study_log/save.
   Map<String, dynamic> toSaveJson() => {
     'client_session_id': clientSessionId,
     'course_id': courseId,
-    'local_date': localDate,
     'start': start.millisecondsSinceEpoch,
     'end': end.millisecondsSinceEpoch,
     'duration': duration.inSeconds,
