@@ -54,8 +54,17 @@ class SessionSync {
   /// Fetches the courses, then downloads and uploads the sessions. Throws an
   /// [ApiException] without a web app connection, and whatever the requests
   /// throw if the web app can't be reached. Calls while a sync runs share it.
-  Future<SyncResult> sync() =>
-      _running ??= _sync().whenComplete(() => _running = null);
+  Future<SyncResult> sync() => _running ??= _start();
+
+  final syncing = ValueNotifier(false);
+
+  Future<SyncResult> _start() {
+    syncing.value = true;
+    return _sync().whenComplete(() {
+      _running = null;
+      syncing.value = false;
+    });
+  }
 
   Future<void> syncInBackground() async {
     if (!PaolaApi.instance.loggedIn) return;
