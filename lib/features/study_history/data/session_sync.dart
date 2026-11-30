@@ -67,6 +67,14 @@ class SessionSync {
     }
   }
 
+  Future<int> unsyncedChanges() async {
+    final db = LocalDatabase.instance;
+    final uploads = (await db.unsyncedSessions()).where(
+      (s) => s.duration.inSeconds >= 1,
+    );
+    return uploads.length + (await db.deletedServerIds()).length;
+  }
+
   Future<SyncResult> _sync() async {
     final api = PaolaApi.instance;
     final courses = CourseRepository.instance;

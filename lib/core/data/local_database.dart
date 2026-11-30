@@ -256,6 +256,11 @@ class LocalDatabase {
     sessionsChanged.value++;
   }
 
+  Future<void> clearSessions() async {
+    await _open.delete(_sessions);
+    sessionsChanged.value++;
+  }
+
   /// Total study time of the sessions that started on [day] (local time).
   Future<Duration> studyTimeOn(DateTime day) async {
     final from = DateTime(day.year, day.month, day.day);
