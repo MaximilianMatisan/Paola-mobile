@@ -22,6 +22,7 @@ import 'package:paola_mobile/features/auth/presentation/login_page.dart';
 import 'package:paola_mobile/core/data/local_database.dart';
 import 'package:paola_mobile/features/courses/data/course_repository.dart';
 import 'package:paola_mobile/features/courses/models/course.dart';
+import 'package:paola_mobile/features/study_history/data/session_sync.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -46,6 +47,7 @@ class _SettingsScreenState extends State<SettingsScreen>
   ];
 
   bool _requestingDeletion = false;
+  bool _disconnecting = false;
   NotificationStatus? _notifications;
 
   @override
@@ -167,10 +169,33 @@ class _SettingsScreenState extends State<SettingsScreen>
     }
   }
 
-  /// Forgets the web app session; the data on the device stays.
+  /// Forgets the web app session and deletes the sessions on the device, so
+  /// another account doesn't get them. Syncs first; changes that still
+  /// aren't on the web app are only given up after asking.
   Future<void> _disconnectWebApp() async {
-    await _api.logout();
-    if (mounted) setState(() {});
+    setState(() => _disconnecting = true);
+    try {
+      try {
+        await SessionSync.instance.sync();
+      } catch (e) {
+        debugPrint('Sync before disconnecting failed: $e');
+      }
+      final unsynced = await SessionSync.instance.unsyncedChanges();
+      if (!mounted) return;
+      if (unsynced > 0 &&
+          !await confirmDelete(
+            context,
+            title: context.t.disconnectUnsyncedTitle,
+            message: context.t.disconnectUnsyncedMessage(unsynced),
+            confirmLabel: context.t.disconnect,
+          )) {
+        return;
+      }
+      await _api.logout();
+      await LocalDatabase.instance.clearSessions();
+    } finally {
+      if (mounted) setState(() => _disconnecting = false);
+    }
   }
 
   Future<void> _requestDeletion() async {
@@ -431,9 +456,17 @@ class _SettingsScreenState extends State<SettingsScreen>
                     ),
                     const SizedBox(width: 12),
                     PaolaButton(
-                      label: connected ? t.disconnect : t.setUp,
+                      label: _disconnecting
+                          ? t.disconnecting
+                          : connected
+                          ? t.disconnect
+                          : t.setUp,
                       style: PaolaButtonStyle.secondary,
-                      onPressed: connected ? _disconnectWebApp : _connectWebApp,
+                      onPressed: _disconnecting
+                          ? null
+                          : connected
+                          ? _disconnectWebApp
+                          : _connectWebApp,
                     ),
                   ],
                 ),
