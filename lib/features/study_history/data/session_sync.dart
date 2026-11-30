@@ -1,6 +1,6 @@
 // Sync of the timer sessions with the web app, started by the sync button in
-// the history. A sync first fetches the courses, then downloads, deletes and
-// uploads:
+// the history and in the background after the timer saved a session. A sync
+// first fetches the courses, then downloads, deletes and uploads:
 //
 // Download: /api/study_log/mine returns all sessions the web app has. Those
 // not on this device yet are added: sessions of the web timer, of other
@@ -29,6 +29,7 @@
 // second (the web app refuses a duration of 0) and deleted sessions are
 // never uploaded.
 
+import 'package:flutter/foundation.dart';
 import 'package:paola_mobile/core/data/local_database.dart';
 import 'package:paola_mobile/core/l10n/app_language.dart';
 import 'package:paola_mobile/core/network/api_exception.dart';
@@ -55,6 +56,16 @@ class SessionSync {
   /// throw if the web app can't be reached. Calls while a sync runs share it.
   Future<SyncResult> sync() =>
       _running ??= _sync().whenComplete(() => _running = null);
+
+  Future<void> syncInBackground() async {
+    if (!PaolaApi.instance.loggedIn) return;
+    try {
+      await _running;
+      await sync();
+    } catch (e) {
+      debugPrint('Background sync failed: $e');
+    }
+  }
 
   Future<SyncResult> _sync() async {
     final api = PaolaApi.instance;
