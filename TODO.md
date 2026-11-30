@@ -46,3 +46,8 @@
 * [x] durchskippen zur letzten woche auf analyse tab möglich
 * [x] daten zu tatsächlichen angegebenen anzeigen
   * [ ] ggf. statistiken dazu
+
+---
+## 30.11.
+* [ ] runterziehen auf dem history tab synced die app
+* [ ] Bugfix: history verlinkung auf timer screen zeigt richtige werte
