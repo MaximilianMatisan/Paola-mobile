@@ -17,8 +17,6 @@ class AuthRepository {
       failed: AppLanguage.t.errorLogin,
     );
     //TODO convert response to model
-    //for now just print!
-    print(response);
   }
 
   Future<void> register({

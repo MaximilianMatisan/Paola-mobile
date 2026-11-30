@@ -119,20 +119,39 @@ class _SettingsScreenState extends State<SettingsScreen>
 
   Future<void> _setLanguage(Language language) => AppLanguage.set(language);
 
-  /// Opens the login for the web app.
+  /// Opens the login for the web app. Once logged in, the sessions on the
+  /// device are replaced by those of the user; changes that aren't on a web
+  /// app are only given up after asking.
   Future<void> _connectWebApp() async {
-    await Navigator.of(
+    final unsynced = await SessionSync.instance.unsyncedChanges();
+    if (!mounted) return;
+    if (unsynced > 0 &&
+        !await confirmDelete(
+          context,
+          title: context.t.unsyncedChangesTitle,
+          message: context.t.connectUnsyncedMessage(unsynced),
+          confirmLabel: context.t.setUp,
+        )) {
+      return;
+    }
+    if (!mounted) return;
+    final loggedIn = await Navigator.of(
       context,
     ).push<bool>(MaterialPageRoute(builder: (_) => const LoginPage()));
     if (mounted) setState(() {});
+    if (loggedIn != true) return;
+    await LocalDatabase.instance.clearSessions();
     // Loads the web app's courses right away and sends the courses joined
-    // on the device.
+    // on the device, then downloads the user's sessions.
     unawaited(
-      CourseRepository.instance.refresh().then((rejected) {
-        if (rejected.isNotEmpty) {
-          _showMessage((t) => t.joinsRejected(rejected.join(', ')));
-        }
-      }),
+      CourseRepository.instance
+          .refresh()
+          .then((rejected) {
+            if (rejected.isNotEmpty) {
+              _showMessage((t) => t.joinsRejected(rejected.join(', ')));
+            }
+          })
+          .then((_) => SessionSync.instance.syncInBackground()),
     );
   }
 
@@ -185,7 +204,7 @@ class _SettingsScreenState extends State<SettingsScreen>
       if (unsynced > 0 &&
           !await confirmDelete(
             context,
-            title: context.t.disconnectUnsyncedTitle,
+            title: context.t.unsyncedChangesTitle,
             message: context.t.disconnectUnsyncedMessage(unsynced),
             confirmLabel: context.t.disconnect,
           )) {

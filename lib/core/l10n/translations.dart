@@ -226,8 +226,9 @@ abstract class Translations {
   String get setUp;
   String get disconnect;
   String get disconnecting;
-  String get disconnectUnsyncedTitle;
+  String get unsyncedChangesTitle;
   String disconnectUnsyncedMessage(int count);
+  String connectUnsyncedMessage(int count);
   String get nickname;
   String get nicknameSaved;
   String get appearance;
@@ -507,7 +508,7 @@ class TranslationsDe extends Translations {
   final setUp = 'Einrichten';
   final disconnect = 'Trennen';
   final disconnecting = 'Wird getrennt…';
-  final disconnectUnsyncedTitle = 'Nicht synchronisiert';
+  final unsyncedChangesTitle = 'Nicht synchronisiert';
   String disconnectUnsyncedMessage(int count) => count == 1
       ? '1 Änderung (neue oder gelöschte Sitzung) ist noch nicht in der '
             'Web-App. Beim Trennen werden alle Sitzungen von diesem Gerät '
@@ -515,6 +516,13 @@ class TranslationsDe extends Translations {
       : '$count Änderungen (neue oder gelöschte Sitzungen) sind noch nicht in '
             'der Web-App. Beim Trennen werden alle Sitzungen von diesem Gerät '
             'gelöscht, sie gehen dabei verloren.';
+  String connectUnsyncedMessage(int count) => count == 1
+      ? '1 Änderung (neue oder gelöschte Sitzung) ist noch nicht in einer '
+            'Web-App. Beim Verbinden werden die Sitzungen auf diesem Gerät '
+            'durch die des Kontos ersetzt, sie geht dabei verloren.'
+      : '$count Änderungen (neue oder gelöschte Sitzungen) sind noch nicht in '
+            'einer Web-App. Beim Verbinden werden die Sitzungen auf diesem '
+            'Gerät durch die des Kontos ersetzt, sie gehen dabei verloren.';
   final nickname = 'Spitzname';
   final nicknameSaved = 'Spitzname gespeichert';
   final appearance = 'Darstellung';
@@ -824,7 +832,7 @@ class TranslationsEn extends Translations {
   final setUp = 'Set up';
   final disconnect = 'Disconnect';
   final disconnecting = 'Disconnecting…';
-  final disconnectUnsyncedTitle = 'Not synced';
+  final unsyncedChangesTitle = 'Not synced';
   String disconnectUnsyncedMessage(int count) => count == 1
       ? "1 change (a new or deleted session) isn't in the web app yet. "
             'Disconnecting deletes all sessions from this device, so it is '
@@ -832,6 +840,13 @@ class TranslationsEn extends Translations {
       : "$count changes (new or deleted sessions) aren't in the web app "
             'yet. Disconnecting deletes all sessions from this device, so '
             'they are lost.';
+  String connectUnsyncedMessage(int count) => count == 1
+      ? "1 change (a new or deleted session) isn't in a web app yet. "
+            'Connecting replaces the sessions on this device with the '
+            "account's, so it is lost."
+      : "$count changes (new or deleted sessions) aren't in a web app yet. "
+            'Connecting replaces the sessions on this device with the '
+            "account's, so they are lost.";
   final nickname = 'Nickname';
   final nicknameSaved = 'Nickname saved';
   final appearance = 'Appearance';
