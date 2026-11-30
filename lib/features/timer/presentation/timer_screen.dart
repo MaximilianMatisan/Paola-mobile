@@ -14,6 +14,7 @@ import 'package:paola_mobile/core/l10n/translations.dart';
 import 'package:flutter/services.dart';
 
 import 'package:paola_mobile/core/data/local_database.dart';
+import 'package:paola_mobile/features/study_history/data/session_sync.dart';
 import 'package:paola_mobile/features/timer/models/focus_session.dart';
 import 'package:paola_mobile/features/timer/services/movement_sensor.dart';
 import 'package:paola_mobile/core/style/paola_theme.dart';
@@ -334,7 +335,8 @@ class TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
   }
 
   /// Saves [session] with what the reflection popup returned: the
-  /// reflection only if it was answered, the course if one was picked.
+  /// reflection only if it was answered, the course if one was picked. Then
+  /// syncs it with the web app in the background.
   void _save(FocusSession session, ReflectionResult result) {
     final answered = result.action == ReflectionAction.save;
     LocalDatabase.instance
@@ -346,6 +348,7 @@ class TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
               )
               .inCourse(result.courseId),
         )
+        .then((_) => SessionSync.instance.syncInBackground())
         .catchError((Object e) {
           if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
