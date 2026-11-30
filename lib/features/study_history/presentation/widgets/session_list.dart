@@ -8,6 +8,7 @@ import 'package:paola_mobile/core/l10n/app_language.dart';
 import 'package:paola_mobile/core/style/paola_theme.dart';
 import 'package:paola_mobile/features/courses/data/course_repository.dart';
 import 'package:paola_mobile/core/widgets/delete_confirmation.dart';
+import 'package:paola_mobile/features/study_history/data/session_sync.dart';
 import 'package:paola_mobile/features/study_history/presentation/widgets/sync_data_button.dart';
 import 'package:paola_mobile/features/timer/models/focus_session.dart';
 import 'package:paola_mobile/features/timer/models/study_activity.dart';
@@ -363,14 +364,19 @@ class _SessionRow extends StatelessWidget {
                   ],
                 ),
               ),
-              IconButton(
-                onPressed: onDelete,
-                tooltip: context.t.deleteSession,
-                visualDensity: VisualDensity.compact,
-                icon: Icon(
-                  Icons.delete_outline,
-                  size: 20,
-                  color: context.colors.textSecondary,
+              ValueListenableBuilder(
+                valueListenable: SessionSync.instance.syncing,
+                builder: (context, syncing, _) => IconButton(
+                  onPressed: syncing ? null : onDelete,
+                  tooltip: context.t.deleteSession,
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(
+                    Icons.delete_outline,
+                    size: 20,
+                    color: syncing
+                        ? context.colors.textSecondary.withValues(alpha: 0.35)
+                        : context.colors.textSecondary,
+                  ),
                 ),
               ),
             ],
