@@ -407,10 +407,7 @@ class TranslationsDe extends Translations {
   final reflectionTimeTitle = 'Zeit verteilen';
   String reflectionSum(String duration) => 'Summe: $duration';
   final reflectionSplitEvenly = 'Gleichmäßig verteilen';
-  final reflectionTimeHint =
-      'Die Zeit ist zunächst gleichmäßig verteilt. Mit den Reglern kannst du '
-      'sie anders auf die Tätigkeiten aufteilen, die Summe bleibt gleich. '
-      'Gespeichert wird mit „Sichern“.';
+  final reflectionTimeHint = 'Ziehe die Punkte am Rand des Kreises, um sie die Zeitverteilung zu ändern. Gespeichert wird mit „Sichern“.';
   final reflectionDiscard = 'Verwerfen';
   final reflectionContinue = 'Weiterlernen';
   final reflectionNext = 'Weiter';
@@ -733,10 +730,7 @@ class TranslationsEn extends Translations {
   final reflectionTimeTitle = 'Split the time';
   String reflectionSum(String duration) => 'Total: $duration';
   final reflectionSplitEvenly = 'Split evenly';
-  final reflectionTimeHint =
-      'The time starts out split evenly. Use the sliders to divide it '
-      'differently between the activities; the total stays the same. '
-      'Tap "Save" to keep it.';
+  final reflectionTimeHint = 'Drag the dots on the edge of the circle to divide the time differently. Tap "Save" to keep it.';
   final reflectionDiscard = 'Discard';
   final reflectionContinue = 'Keep studying';
   final reflectionNext = 'Next';

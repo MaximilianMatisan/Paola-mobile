@@ -1,10 +1,12 @@
 // Reflection when a timer session is finished, same content as the web app's dialog but split
 // into steps: 1. which activities, 2. how each went, 3. how the time splits
-// between them (skipped with a single activity, it gets all the time).
+// between them on a pie chart with draggable edges (skipped with a single
+// activity, it gets all the time).
 // If the user is in courses, step 1 also asks which course the session was
 // for. That is optional and kept when the reflection is skipped.
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:paola_mobile/core/l10n/app_language.dart';
 import 'package:paola_mobile/core/style/paola_theme.dart';
 import 'package:paola_mobile/core/widgets/delete_confirmation.dart';
@@ -12,6 +14,7 @@ import 'package:paola_mobile/features/courses/data/course_repository.dart';
 import 'package:paola_mobile/features/courses/models/course.dart';
 import 'package:paola_mobile/features/timer/models/mood.dart';
 import 'package:paola_mobile/features/timer/models/study_activity.dart';
+import 'package:paola_mobile/features/timer/presentation/time_split_pie.dart';
 
 enum ReflectionAction {
   /// Saved with [ReflectionResult.reflection].
@@ -102,6 +105,9 @@ class _ReflectionDialogState extends State<_ReflectionDialog> {
   bool _hadAhaMoment = false;
   int? _courseId;
 
+  /// Where the pie's first section starts, in seconds from 12 o'clock.
+  int _pieOffset = 0;
+
   /// Selected activities in list order.
   List<StudyActivity> get _activities => [
     for (final a in StudyActivity.values)
@@ -125,6 +131,7 @@ class _ReflectionDialogState extends State<_ReflectionDialog> {
   void _splitEvenly() {
     final activities = _activities;
     _seconds.clear();
+    _pieOffset = 0;
     if (activities.isEmpty) return;
     final base = widget.total ~/ activities.length;
     final rest = widget.total % activities.length;
@@ -133,25 +140,39 @@ class _ReflectionDialogState extends State<_ReflectionDialog> {
     }
   }
 
-  /// Sets [a] to [value] and scales the others so the sum stays the total.
-  void _setSeconds(StudyActivity a, int value) {
-    final others = _activities..remove(a);
-    final remaining = widget.total - value;
-    final othersSum = others.fold(0, (sum, o) => sum + _seconds[o]!);
-    var given = 0;
-    for (final o in others) {
-      final share = othersSum == 0
-          ? remaining ~/ others.length
-          : _seconds[o]! * remaining ~/ othersSum;
-      _seconds[o] = share;
-      given += share;
+  /// Step the pie snaps to, which is also the smallest a section can get:
+  /// the largest round step that still splits the circle into at least 48
+  /// steps, so the smallest section is at most ~2 % of the circle however
+  /// long the session was. 0 if it is too short to split at all.
+  int get _snap {
+    if (widget.total < _activities.length) return 0;
+    var step = 1;
+    for (final s in const [5, 10, 15, 30, 60, 300]) {
+      if (s * 48 <= widget.total) step = s;
     }
-    // Hand out what rounding down left over.
-    for (var i = 0; given < remaining; i = (i + 1) % others.length) {
-      _seconds[others[i]] = _seconds[others[i]]! + 1;
-      given++;
-    }
-    setState(() => _seconds[a] = value);
+    return step;
+  }
+
+  /// Moves the pie edge between section [edge] - 1 and [edge] (cyclic) so
+  /// the section before it lasts [prevSeconds], taking the difference from
+  /// the section after it. Every other section stays as it is.
+  void _moveEdge(int edge, int prevSeconds) {
+    final activities = _activities;
+    final n = activities.length;
+    final prev = activities[(edge - 1 + n) % n], next = activities[edge];
+    final old = _seconds[prev]!;
+    final pair = old + _seconds[next]!;
+    final min = _snap;
+    if (min == 0 || pair < 2 * min) return;
+    final value = prevSeconds.clamp(min, pair - min);
+    if (value == old) return;
+    HapticFeedback.selectionClick();
+    setState(() {
+      _seconds[prev] = value;
+      _seconds[next] = pair - value;
+      // The first edge is where the pie starts.
+      if (edge == 0) _pieOffset = (_pieOffset + value - old) % widget.total;
+    });
   }
 
   List<ActivityReflection> get _reflection => [
@@ -399,6 +420,8 @@ class _ReflectionDialogState extends State<_ReflectionDialog> {
 
   Widget _timeStep() {
     final colors = context.colors;
+    final activities = _activities;
+    final snap = _snap;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -408,53 +431,69 @@ class _ReflectionDialogState extends State<_ReflectionDialog> {
             _Secondary(context.t.reflectionSum(_durationText(widget.total))),
           ],
         ),
-        const SizedBox(height: 12),
-        SliderTheme(
-          data: SliderThemeData(
-            activeTrackColor: colors.primary,
-            inactiveTrackColor: colors.track,
-            thumbColor: colors.textSecondary,
-            overlayColor: colors.primary.withValues(alpha: 0.12),
-            trackHeight: 4,
-          ),
-          child: Column(
-            children: [
-              for (final a in _activities) ...[
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        a.label(context.t),
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: colors.textPrimary,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Text(
-                      _durationText(_seconds[a]!),
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: colors.textPrimary,
-                      ),
-                    ),
-                  ],
-                ),
-                Slider(
-                  value: _seconds[a]!.toDouble(),
-                  max: widget.total.toDouble(),
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  onChanged: widget.total == 0
-                      ? null
-                      : (v) => _setSeconds(a, v.round()),
-                ),
-              ],
-            ],
+        const SizedBox(height: 16),
+        Center(
+          child: TimeSplitPie(
+            seconds: [for (final a in activities) _seconds[a]!],
+            colors: [for (final a in activities) colors.activities[a.index]],
+            offset: _pieOffset,
+            snap: snap,
+            onMoveEdge: _moveEdge,
           ),
         ),
+        const SizedBox(height: 16),
+        for (final (i, a) in activities.indexed)
+          // Screen readers can't drag the pie: increasing or decreasing a
+          // row moves its end edge, trading time with the next section.
+          Semantics(
+            label: a.label(context.t),
+            value: _durationText(_seconds[a]!),
+            onIncrease: snap == 0
+                ? null
+                : () => _moveEdge(
+                    (i + 1) % activities.length,
+                    _seconds[a]! + snap,
+                  ),
+            onDecrease: snap == 0
+                ? null
+                : () => _moveEdge(
+                    (i + 1) % activities.length,
+                    _seconds[a]! - snap,
+                  ),
+            excludeSemantics: true,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
+                children: [
+                  Container(
+                    width: 12,
+                    height: 12,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: colors.activities[a.index],
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      a.label(context.t),
+                      style: TextStyle(fontSize: 14, color: colors.textPrimary),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Text(
+                    _durationText(_seconds[a]!),
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: colors.textPrimary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        const SizedBox(height: 4),
         TextButton(
           style: TextButton.styleFrom(
             padding: EdgeInsets.zero,

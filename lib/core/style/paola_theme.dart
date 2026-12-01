@@ -95,6 +95,10 @@ class PaolaColors extends ThemeExtension<PaolaColors> {
   /// Dims the screen behind dialogs.
   final Color scrim;
 
+  /// One colour per study activity (by enum index), e.g. the sections of
+  /// the time split pie.
+  final List<Color> activities;
+
   const PaolaColors({
     required this.background,
     required this.surface,
@@ -114,6 +118,7 @@ class PaolaColors extends ThemeExtension<PaolaColors> {
     required this.onError,
     required this.errorContainer,
     required this.scrim,
+    required this.activities,
   });
 
   static const light = PaolaColors(
@@ -139,6 +144,17 @@ class PaolaColors extends ThemeExtension<PaolaColors> {
     onError: PaolaPalette.white,
     errorContainer: PaolaPalette.red50,
     scrim: PaolaPalette.black35,
+    activities: [
+      Color(0xFF2FA862), // green
+      Color(0xFF3B82C4), // blue
+      Color(0xFFE08A2E), // orange
+      Color(0xFF8E5CC2), // purple
+      Color(0xFFD2546E), // rose
+      Color(0xFF1FA3A3), // teal
+      Color(0xFFC9A227), // mustard
+      Color(0xFF7A9A3A), // olive
+      Color(0xFF6C706A), // grey
+    ],
   );
 
   /// Green-grey darks; primary and error are lighter so they stand out, with
@@ -166,6 +182,17 @@ class PaolaColors extends ThemeExtension<PaolaColors> {
     onError: PaolaPalette.grey950,
     errorContainer: PaolaPalette.red900,
     scrim: PaolaPalette.black60,
+    activities: [
+      Color(0xFF3FB46C),
+      Color(0xFF5B9BD8),
+      Color(0xFFEFA052),
+      Color(0xFFA77BD6),
+      Color(0xFFE57188),
+      Color(0xFF3CBDBD),
+      Color(0xFFDDB843),
+      Color(0xFF95B558),
+      Color(0xFF9A9E97),
+    ],
   );
 
   @override
@@ -198,6 +225,9 @@ class PaolaColors extends ThemeExtension<PaolaColors> {
       onError: c(onError, other.onError),
       errorContainer: c(errorContainer, other.errorContainer),
       scrim: c(scrim, other.scrim),
+      activities: [
+        for (final (i, a) in activities.indexed) c(a, other.activities[i]),
+      ],
     );
   }
 }
