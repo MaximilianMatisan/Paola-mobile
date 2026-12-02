@@ -1,9 +1,13 @@
 // Movement detection via the accelerometer while the timer runs (adapted from
 // focus_sensor.dart of testing_mobile_paola).
 //
-// Motion is the change of the acceleration vector between two samples
-// (|a_now - a_before|), independent of how the phone lies. Sustained motion
-// starts a 10 s countdown; if the phone settles again the countdown is
+// The phone counts as moving while any of these holds:
+//  - the acceleration vector changes between two samples (|a_now - a_before|),
+//  - it is rotating (gyroscope), which catches small turns in the hand,
+//  - it is not lying flat (face up or face down): the gravity direction is
+//    tilted more than [_maxTiltDegrees] from vertical. Holding the phone still
+//    in the hand to use it therefore still counts as picked up.
+// Sustained motion starts a 10 s countdown; if the phone settles again the countdown is
 // cancelled, otherwise [onTimeout] fires (the timer then pauses). After the
 // visible countdown reaches 0 there are [hiddenGraceSeconds] more seconds
 // (not shown, the display stays at 0) in which putting the phone down still
@@ -37,6 +41,14 @@ class MovementSensor extends ChangeNotifier {
   /// still counts as "lying still"; small bumps on the table stay below it.
   static const double _threshold = 0.7;
 
+  /// Max tilt from lying flat (face up or down) in degrees; a slightly
+  /// slanted table or a camera bump stays below it.
+  static const double _maxTiltDegrees = 20;
+
+  /// Max rotation rate (rad/s) that still counts as lying still. A phone held
+  /// in the hand trembles above it, one on a table stays far below.
+  static const double _maxRotation = 0.15;
+
   /// Motion must last this long before it counts as picking the phone up.
   static const _pickUpTime = Duration(seconds: 1);
 
@@ -47,6 +59,10 @@ class MovementSensor extends ChangeNotifier {
   static const _settleTime = Duration(seconds: 2);
 
   StreamSubscription<AccelerometerEvent>? _sub;
+  StreamSubscription<GyroscopeEvent>? _gyroSub;
+
+  /// Strongest rotation rate since the last accelerometer sample.
+  double _rotation = 0;
   Timer? _countdownTimer;
   double? _prevX, _prevY, _prevZ;
   DateTime? _movingSince;
@@ -93,6 +109,20 @@ class MovementSensor extends ChangeNotifier {
             notifyListeners();
           },
         );
+    // Optional: without a gyroscope only acceleration and tilt are checked.
+    _gyroSub =
+        gyroscopeEventStream(
+          samplingPeriod: const Duration(milliseconds: 100),
+        ).listen(
+          (g) {
+            final rate = math.sqrt(g.x * g.x + g.y * g.y + g.z * g.z);
+            if (rate > _rotation) _rotation = rate;
+          },
+          onError: (Object _) {
+            _gyroSub?.cancel();
+            _gyroSub = null;
+          },
+        );
     notifyListeners();
   }
 
@@ -103,6 +133,9 @@ class MovementSensor extends ChangeNotifier {
     if (!monitoring) return;
     _sub?.cancel();
     _sub = null;
+    _gyroSub?.cancel();
+    _gyroSub = null;
+    _rotation = 0;
     _countdownTimer?.cancel();
     _closePeriod(DateTime.now(), pickedUp: pickedUp);
     if (at != null) _cutOff(at);
@@ -147,8 +180,13 @@ class MovementSensor extends ChangeNotifier {
     final dx = e.x - px, dy = e.y - py, dz = e.z - pz;
     final motion = math.sqrt(dx * dx + dy * dy + dz * dz);
 
+    final rotation = _rotation;
+    _rotation = 0;
+
     final now = DateTime.now();
-    if (motion >= _threshold) {
+    if (motion >= _threshold ||
+        rotation >= _maxRotation ||
+        !_isFlat(e.x, e.y, e.z)) {
       if (_lastMotion == null || now.difference(_lastMotion!) > _motionGap) {
         _movingSince = now;
       }
@@ -157,6 +195,15 @@ class MovementSensor extends ChangeNotifier {
         _startCountdown(_movingSince!);
       }
     }
+  }
+
+  /// Whether gravity points (almost) straight through the screen, i.e. the
+  /// phone lies flat on its back or face down.
+  static bool _isFlat(double x, double y, double z) {
+    final g = math.sqrt(x * x + y * y + z * z);
+    if (g < 1) return false; // free fall / no reading
+    final tilt = math.acos((z.abs() / g).clamp(0.0, 1.0)) * 180 / math.pi;
+    return tilt <= _maxTiltDegrees;
   }
 
   void _startCountdown(DateTime since) {
@@ -184,6 +231,7 @@ class MovementSensor extends ChangeNotifier {
   @override
   void dispose() {
     _sub?.cancel();
+    _gyroSub?.cancel();
     _countdownTimer?.cancel();
     super.dispose();
   }
