@@ -493,19 +493,27 @@ class _ReflectionDialogState extends State<_ReflectionDialog> {
               ),
             ),
           ),
-        const SizedBox(height: 4),
-        TextButton(
-          style: TextButton.styleFrom(
-            padding: EdgeInsets.zero,
-            foregroundColor: colors.textSecondary,
-          ),
-          onPressed: () => setState(_splitEvenly),
-          child: Text(
-            context.t.reflectionSplitEvenly,
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+        const SizedBox(height: 12),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: colors.textPrimary,
+              side: BorderSide(color: colors.border),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(PaolaRadius.control),
+              ),
+            ),
+            onPressed: () => setState(_splitEvenly),
+            icon: const Icon(Icons.balance, size: 18),
+            label: Text(
+              context.t.reflectionSplitEvenly,
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+            ),
           ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 12),
         Text(
           context.t.reflectionTimeHint,
           style: TextStyle(
