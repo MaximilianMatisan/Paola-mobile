@@ -1,6 +1,7 @@
 // Building blocks for showing recorded timer sessions on the analysis tab:
-// stats row and the sessions grouped by day, each with its timeline, its
-// activities in their chart colours and, if one was picked, its course. The
+// stats row and the sessions grouped by day, each with its timeline, a
+// donut of its activities (activity_breakdown.dart) and, if one was picked,
+// its course. The
 // colour legend is under the week chart (chart_parts.dart).
 
 import 'package:flutter/material.dart';
@@ -10,10 +11,9 @@ import 'package:paola_mobile/core/style/paola_theme.dart';
 import 'package:paola_mobile/features/courses/data/course_repository.dart';
 import 'package:paola_mobile/core/widgets/delete_confirmation.dart';
 import 'package:paola_mobile/features/study_history/data/session_sync.dart';
-import 'package:paola_mobile/features/study_history/presentation/widgets/chart_parts.dart';
+import 'package:paola_mobile/features/study_history/presentation/widgets/activity_breakdown.dart';
 import 'package:paola_mobile/features/study_history/presentation/widgets/sync_data_button.dart';
 import 'package:paola_mobile/features/timer/models/focus_session.dart';
-import 'package:paola_mobile/features/timer/models/study_activity.dart';
 
 DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);
 
@@ -259,8 +259,9 @@ class _DayGroup extends StatelessWidget {
   }
 }
 
-/// One session: duration and mode, a delete button, the timeline and below
-/// it start time, pick-ups and end time. Separated by a line underneath.
+/// One session: duration and mode, a delete button, the activities (if
+/// reflected), the timeline and below it start time, pick-ups and end time.
+/// Separated by a line underneath.
 class _SessionRow extends StatelessWidget {
   final String title;
   final String meta;
@@ -312,10 +313,6 @@ class _SessionRow extends StatelessWidget {
                         color: context.colors.textSecondary,
                       ),
                     ),
-                    for (final r in session.reflection ?? const []) ...[
-                      const SizedBox(height: 6),
-                      _ActivityTag(r),
-                    ],
                   ],
                 ),
               ),
@@ -336,6 +333,10 @@ class _SessionRow extends StatelessWidget {
               ),
             ],
           ),
+          if (session.reflection?.isNotEmpty ?? false) ...[
+            const SizedBox(height: 10),
+            ActivityBreakdown(session),
+          ],
           const SizedBox(height: 10),
           SizedBox(
             height: 6,
@@ -364,62 +365,6 @@ class _SessionRow extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _ActivityTag extends StatelessWidget {
-  static const _iconSize = 20.0;
-  static const _dotSize = 8.0;
-
-  final ActivityReflection reflection;
-
-  const _ActivityTag(this.reflection);
-
-  @override
-  Widget build(BuildContext context) {
-    final mood = reflection.rating;
-    final color = chartColor(reflection.activity, context.colors);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (mood != null) ...[
-          Icon(mood.icon, size: _iconSize, color: mood.color),
-          const SizedBox(width: 4),
-        ],
-        Flexible(
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-            decoration: ShapeDecoration(
-              color: color.withValues(alpha: 0.15),
-              shape: const StadiumBorder(),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: _dotSize,
-                  height: _dotSize,
-                  decoration: BoxDecoration(
-                    color: color,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Flexible(
-                  child: Text(
-                    reflection.activity.label(context.t),
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: context.colors.textPrimary,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

@@ -115,8 +115,6 @@ class ChartLegend extends StatelessWidget {
 }
 
 class _LegendItem extends StatelessWidget {
-  static const _swatch = 10.0;
-
   final ChartKey chartKey;
   final bool selected;
   final bool dimmed;
@@ -150,13 +148,7 @@ class _LegendItem extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(2),
-                child: SizedBox.square(
-                  dimension: _swatch,
-                  child: CustomPaint(painter: _SwatchPainter(chartKey, colors)),
-                ),
-              ),
+              ChartSwatch(chartKey),
               const SizedBox(width: 6),
               Text(
                 chartLabel(context, chartKey),
@@ -169,6 +161,26 @@ class _LegendItem extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Small square in the colour of [chartKey] (striped for
+/// [ChartPart.unassigned]), as in the legend.
+class ChartSwatch extends StatelessWidget {
+  final ChartKey chartKey;
+  final double size;
+
+  const ChartSwatch(this.chartKey, {super.key, this.size = 10});
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(2),
+      child: SizedBox.square(
+        dimension: size,
+        child: CustomPaint(painter: _SwatchPainter(chartKey, context.colors)),
       ),
     );
   }
