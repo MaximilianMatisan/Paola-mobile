@@ -36,6 +36,10 @@ abstract final class PaolaPalette {
   static const red600 = Color(0xFFD2412F);
   static const red900 = Color(0xFF3A201C);
 
+  // Yellows
+  static const yellow300 = Color(0xFFF5CF55);
+  static const yellow400 = Color(0xFFF0BE2C);
+
   // Black & white
   static const white = Color(0xFFFFFFFF);
   static const black = Color(0xFF000000);
@@ -95,6 +99,9 @@ class PaolaColors extends ThemeExtension<PaolaColors> {
   /// Dims the screen behind dialogs.
   final Color scrim;
 
+  /// Breaks between the parts of a timer session (analysis tab).
+  final Color pause;
+
   /// One colour per study activity (by enum index), e.g. the sections of
   /// the time split pie.
   final List<Color> activities;
@@ -118,6 +125,7 @@ class PaolaColors extends ThemeExtension<PaolaColors> {
     required this.onError,
     required this.errorContainer,
     required this.scrim,
+    required this.pause,
     required this.activities,
   });
 
@@ -144,6 +152,7 @@ class PaolaColors extends ThemeExtension<PaolaColors> {
     onError: PaolaPalette.white,
     errorContainer: PaolaPalette.red50,
     scrim: PaolaPalette.black35,
+    pause: PaolaPalette.yellow400,
     activities: [
       Color(0xFF2FA862), // green
       Color(0xFF3B82C4), // blue
@@ -182,6 +191,7 @@ class PaolaColors extends ThemeExtension<PaolaColors> {
     onError: PaolaPalette.grey950,
     errorContainer: PaolaPalette.red900,
     scrim: PaolaPalette.black60,
+    pause: PaolaPalette.yellow300,
     activities: [
       Color(0xFF3FB46C),
       Color(0xFF5B9BD8),
@@ -225,6 +235,7 @@ class PaolaColors extends ThemeExtension<PaolaColors> {
       onError: c(onError, other.onError),
       errorContainer: c(errorContainer, other.errorContainer),
       scrim: c(scrim, other.scrim),
+      pause: c(pause, other.pause),
       activities: [
         for (final (i, a) in activities.indexed) c(a, other.activities[i]),
       ],

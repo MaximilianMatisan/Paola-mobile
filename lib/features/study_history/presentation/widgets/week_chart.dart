@@ -1,11 +1,16 @@
 // Horizontal bar per weekday (Monday to Sunday of the current or an earlier
-// week): green for the time the phone lay still, red for the time it was
-// picked up.
+// week). In the time view: red for the time the phone was picked up, yellow
+// for pauses, green for the time it lay still. In the activity view: the
+// time of each activity from the session reflections in its colour, striped
+// for time without a reflection. A highlighted part is drawn in full colour
+// and the rest faded; the number on the right is then that part's time
+// instead of the day's total.
 
 import 'package:flutter/material.dart';
 import 'package:paola_mobile/core/l10n/app_language.dart';
-import 'package:paola_mobile/features/timer/models/focus_session.dart';
 import 'package:paola_mobile/core/style/paola_theme.dart';
+import 'package:paola_mobile/features/study_history/presentation/widgets/chart_parts.dart';
+import 'package:paola_mobile/features/timer/models/focus_session.dart';
 
 class WeekChart extends StatelessWidget {
   final List<FocusSession> sessions;
@@ -13,7 +18,18 @@ class WeekChart extends StatelessWidget {
   /// 0 = this week, 1 = last week, ...
   final int weeksAgo;
 
-  const WeekChart({super.key, required this.sessions, this.weeksAgo = 0});
+  final WeekChartView view;
+
+  /// Part to highlight (from [chartKeys] of [view]), or null for none.
+  final ChartKey? highlight;
+
+  const WeekChart({
+    super.key,
+    required this.sessions,
+    this.weeksAgo = 0,
+    this.view = WeekChartView.time,
+    this.highlight,
+  });
 
   static DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);
 
@@ -27,27 +43,58 @@ class WeekChart extends StatelessWidget {
     );
   }
 
-  /// Focused and picked-up time per weekday, index 0 = Monday. Periods are
-  /// counted on the day they started.
-  List<({Duration still, Duration pickedUp})> _days() {
+  /// Time per part and weekday, index 0 = Monday.
+  ///
+  /// Time view: periods count on the day they started, pauses (gaps between
+  /// a session's periods) on the day they started. Activity view: a
+  /// session's activities and its time without one count on the day the
+  /// session started.
+  List<Map<ChartKey, Duration>> _days() {
     final monday = WeekChart.monday(weeksAgo);
-    final still = List.filled(7, Duration.zero);
-    final pickedUp = List.filled(7, Duration.zero);
+    final days = [for (var i = 0; i < 7; i++) <ChartKey, Duration>{}];
+    void add(DateTime at, ChartKey key, Duration d) {
+      final i = _day(at).difference(monday).inDays;
+      if (i < 0 || i > 6 || d <= Duration.zero) return;
+      days[i][key] = (days[i][key] ?? Duration.zero) + d;
+    }
+
     for (final s in sessions) {
-      for (final p in s.periods) {
-        final i = _day(p.start).difference(monday).inDays;
-        if (i < 0 || i > 6) continue;
-        if (p.pickedUp) {
-          pickedUp[i] += p.duration;
-        } else {
-          still[i] += p.duration;
-        }
+      switch (view) {
+        case WeekChartView.time:
+          FocusPeriod? previous;
+          for (final p in s.periods) {
+            add(
+              p.start,
+              p.pickedUp ? ChartPart.pickedUp : ChartPart.still,
+              p.duration,
+            );
+            if (previous != null) {
+              add(
+                previous.end,
+                ChartPart.paused,
+                p.start.difference(previous.end),
+              );
+            }
+            previous = p;
+          }
+        case WeekChartView.activities:
+          var assigned = Duration.zero;
+          for (final r in s.reflection ?? const []) {
+            final d = Duration(seconds: r.seconds);
+            add(s.start, r.activity, d);
+            assigned += d;
+          }
+          add(s.start, ChartPart.unassigned, s.duration - assigned);
       }
     }
-    return [
-      for (var i = 0; i < 7; i++) (still: still[i], pickedUp: pickedUp[i]),
-    ];
+    return days;
   }
+
+  /// The number on the right without a highlight: the time studied, so
+  /// without pauses in the time view.
+  Duration _total(Map<ChartKey, Duration> day) => day.entries
+      .where((e) => e.key != ChartPart.paused)
+      .fold(Duration.zero, (sum, e) => sum + e.value);
 
   static String _minutes(Duration d) {
     final h = d.inHours, m = d.inMinutes % 60;
@@ -57,10 +104,19 @@ class WeekChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final days = _days();
-    final longest = days.fold(
-      Duration.zero,
-      (max, d) => d.still + d.pickedUp > max ? d.still + d.pickedUp : max,
-    );
+    // Pick-ups first, so they line up across days.
+    final keys = switch (view) {
+      WeekChartView.time => const [
+        ChartPart.pickedUp,
+        ChartPart.paused,
+        ChartPart.still,
+      ],
+      WeekChartView.activities => chartKeys(view),
+    };
+    final longest = days.fold(Duration.zero, (max, day) {
+      final length = day.values.fold(Duration.zero, (a, b) => a + b);
+      return length > max ? length : max;
+    });
     final todayIndex = weeksAgo == 0 ? DateTime.now().weekday - 1 : null;
 
     return Column(
@@ -70,10 +126,17 @@ class WeekChart extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: _DayRow(
               label: context.t.weekdays[i].substring(0, 2),
-              still: days[i].still,
-              pickedUp: days[i].pickedUp,
+              parts: [
+                for (final k in keys)
+                  if (days[i][k] case final d?) (key: k, duration: d),
+              ],
               longest: longest,
-              total: _minutes(days[i].still + days[i].pickedUp),
+              highlight: highlight,
+              value: _minutes(
+                highlight == null
+                    ? _total(days[i])
+                    : days[i][highlight] ?? Duration.zero,
+              ),
               today: i == todayIndex,
             ),
           ),
@@ -82,20 +145,22 @@ class WeekChart extends StatelessWidget {
   }
 }
 
+typedef _Part = ({ChartKey key, Duration duration});
+
 class _DayRow extends StatelessWidget {
   final String label;
-  final Duration still;
-  final Duration pickedUp;
+  final List<_Part> parts;
   final Duration longest;
-  final String total;
+  final ChartKey? highlight;
+  final String value;
   final bool today;
 
   const _DayRow({
     required this.label,
-    required this.still,
-    required this.pickedUp,
+    required this.parts,
     required this.longest,
-    required this.total,
+    required this.highlight,
+    required this.value,
     required this.today,
   });
 
@@ -115,9 +180,9 @@ class _DayRow extends StatelessWidget {
             height: 14,
             child: CustomPaint(
               painter: _BarPainter(
-                still: still,
-                pickedUp: pickedUp,
+                parts: parts,
                 longest: longest,
+                highlight: highlight,
                 colors: context.colors,
               ),
             ),
@@ -125,31 +190,40 @@ class _DayRow extends StatelessWidget {
         ),
         SizedBox(
           width: 64,
-          child: Text(total, textAlign: TextAlign.right, style: style),
+          child: Text(
+            value,
+            textAlign: TextAlign.right,
+            style: highlight == null
+                ? style
+                : style.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: context.colors.textPrimary,
+                  ),
+          ),
         ),
       ],
     );
   }
 }
 
-/// Track over the full width; the day's time scaled against the longest
-/// day: the picked-up part in red from the left, the rest green, so the
-/// interruptions line up across days. The red part gets a minimum width so
-/// short pick-ups stay visible.
+/// Track over the full width; the day's parts side by side from the left,
+/// scaled against the longest day, so in the time view the pick-ups line up
+/// across days. Every part gets a minimum width so short ones stay visible.
 class _BarPainter extends CustomPainter {
-  final Duration still;
-  final Duration pickedUp;
+  final List<_Part> parts;
   final Duration longest;
+  final ChartKey? highlight;
   final PaolaColors colors;
 
   _BarPainter({
-    required this.still,
-    required this.pickedUp,
+    required this.parts,
     required this.longest,
+    required this.highlight,
     required this.colors,
   });
 
-  static const _minPickUpWidth = 3.0;
+  static const _minPartWidth = 3.0;
+  static const _fadedOpacity = 0.25;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -159,32 +233,42 @@ class _BarPainter extends CustomPainter {
       Paint()..color = colors.track,
     );
     final max = longest.inMilliseconds;
-    final total = (still + pickedUp).inMilliseconds;
-    if (max == 0 || total == 0) return;
+    if (max == 0 || parts.isEmpty) return;
 
-    final width = total / max * size.width;
-    final bar = RRect.fromRectAndRadius(
-      Rect.fromLTWH(0, 0, width, size.height),
-      radius,
-    );
+    final widths = [
+      for (final p in parts)
+        (p.duration.inMilliseconds / max * size.width).clamp(
+          _minPartWidth,
+          size.width,
+        ),
+    ];
+    final width = widths.fold(0.0, (a, b) => a + b).clamp(0.0, size.width);
     canvas.save();
-    canvas.clipRRect(bar);
-    canvas.drawRect(bar.outerRect, Paint()..color = colors.primary);
-    if (pickedUp > Duration.zero) {
-      var red = pickedUp.inMilliseconds / max * size.width;
-      if (red < _minPickUpWidth) red = _minPickUpWidth;
-      canvas.drawRect(
-        Rect.fromLTRB(0, 0, red, size.height),
-        Paint()..color = colors.error,
+    canvas.clipRRect(
+      RRect.fromRectAndRadius(Rect.fromLTWH(0, 0, width, size.height), radius),
+    );
+    var x = 0.0;
+    for (final (i, p) in parts.indexed) {
+      paintChartPart(
+        canvas,
+        Rect.fromLTWH(x, 0, widths[i], size.height),
+        p.key,
+        colors,
+        opacity: highlight == null || highlight == p.key ? 1 : _fadedOpacity,
       );
+      x += widths[i];
     }
     canvas.restore();
   }
 
   @override
   bool shouldRepaint(_BarPainter old) =>
-      old.still != still ||
-      old.pickedUp != pickedUp ||
       old.longest != longest ||
-      old.colors != colors;
+      old.highlight != highlight ||
+      old.colors != colors ||
+      old.parts.length != parts.length ||
+      [
+        for (final (i, p) in parts.indexed)
+          p.key != old.parts[i].key || p.duration != old.parts[i].duration,
+      ].any((changed) => changed);
 }

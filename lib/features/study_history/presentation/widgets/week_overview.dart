@@ -1,8 +1,10 @@
-// Top of the analysis tab: the week chart and the week's stats
+// Top of the analysis tab: a switch between study time and activities, the
+// week chart with its tappable legend and the week's stats
 
 import 'package:flutter/material.dart';
 import 'package:paola_mobile/core/l10n/app_language.dart';
 import 'package:paola_mobile/core/style/paola_theme.dart';
+import 'package:paola_mobile/features/study_history/presentation/widgets/chart_parts.dart';
 import 'package:paola_mobile/features/study_history/presentation/widgets/session_list.dart';
 import 'package:paola_mobile/features/study_history/presentation/widgets/week_chart.dart';
 import 'package:paola_mobile/features/timer/models/focus_session.dart';
@@ -26,6 +28,19 @@ class _WeekOverviewState extends State<WeekOverview> {
   static const _dotGap = 6.0;
 
   int _weeksAgo = 0;
+
+  WeekChartView _view = WeekChartView.time;
+
+  /// Legend entry the user tapped, highlighted in the chart.
+  ChartKey? _highlight;
+
+  void _showView(WeekChartView view) {
+    if (view == _view) return;
+    setState(() {
+      _view = view;
+      _highlight = null;
+    });
+  }
 
   /// Direction of the last switch
   bool _wentBack = true;
@@ -59,39 +74,61 @@ class _WeekOverviewState extends State<WeekOverview> {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onHorizontalDragEnd: _onSwipe,
-      child: AnimatedSwitcher(
-        duration: _animation,
-        transitionBuilder: (child, animation) => _slide(child, animation),
-        child: Column(
-          key: ValueKey(_weeksAgo),
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(child: GroupLabel(label)),
-                for (var i = WeekOverview.maxWeeksAgo; i >= 0; i--)
-                  GestureDetector(
-                    onTap: () => _show(i),
-                    child: Container(
-                      width: _dotSize,
-                      height: _dotSize,
-                      margin: const EdgeInsets.only(left: _dotGap),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: i == _weeksAgo
-                            ? context.colors.textSecondary
-                            : context.colors.track,
-                      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          WeekChartViewToggle(view: _view, onChanged: _showView),
+          const SizedBox(height: 16),
+          _week(context, label),
+        ],
+      ),
+    );
+  }
+
+  Widget _week(BuildContext context, String label) {
+    return AnimatedSwitcher(
+      duration: _animation,
+      transitionBuilder: (child, animation) => _slide(child, animation),
+      child: Column(
+        key: ValueKey(_weeksAgo),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(child: GroupLabel(label)),
+              for (var i = WeekOverview.maxWeeksAgo; i >= 0; i--)
+                GestureDetector(
+                  onTap: () => _show(i),
+                  child: Container(
+                    width: _dotSize,
+                    height: _dotSize,
+                    margin: const EdgeInsets.only(left: _dotGap),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: i == _weeksAgo
+                          ? context.colors.textSecondary
+                          : context.colors.track,
                     ),
                   ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            WeekChart(sessions: widget.sessions, weeksAgo: _weeksAgo),
-            const SizedBox(height: 20),
-            SessionStatsRow(totalLabel: label, sessions: _weekSessions),
-          ],
-        ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          WeekChart(
+            sessions: widget.sessions,
+            weeksAgo: _weeksAgo,
+            view: _view,
+            highlight: _highlight,
+          ),
+          const SizedBox(height: 8),
+          ChartLegend(
+            view: _view,
+            selected: _highlight,
+            onTap: (key) => setState(() => _highlight = key),
+          ),
+          const SizedBox(height: 16),
+          SessionStatsRow(totalLabel: label, sessions: _weekSessions),
+        ],
       ),
     );
   }

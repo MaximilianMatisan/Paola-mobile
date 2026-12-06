@@ -181,6 +181,9 @@ abstract class Translations {
   String syncRefused(int count);
   String syncFailed(String error);
   String get paused;
+  String get chartStudyTime;
+  String get chartActivities;
+  String get notAssigned;
   String loadSessionsFailed(Object error);
   String get noSessions;
   String deleteSessionMessage(String duration, String mode);
@@ -407,7 +410,8 @@ class TranslationsDe extends Translations {
   final reflectionTimeTitle = 'Zeit verteilen';
   String reflectionSum(String duration) => 'Summe: $duration';
   final reflectionSplitEvenly = 'Gleichmäßig verteilen';
-  final reflectionTimeHint = 'Ziehe die Punkte am Rand des Kreises, um sie die Zeitverteilung zu ändern. Gespeichert wird mit „Sichern“.';
+  final reflectionTimeHint =
+      'Ziehe die Punkte am Rand des Kreises, um sie die Zeitverteilung zu ändern. Gespeichert wird mit „Sichern“.';
   final reflectionDiscard = 'Verwerfen';
   final reflectionContinue = 'Weiterlernen';
   final reflectionNext = 'Weiter';
@@ -446,6 +450,9 @@ class TranslationsDe extends Translations {
       : '$count Sitzungen hat die Web-App abgelehnt.';
   String syncFailed(String error) => 'Synchronisieren fehlgeschlagen: $error';
   final paused = 'Pausiert';
+  final chartStudyTime = 'Lernzeit';
+  final chartActivities = 'Aktivitäten';
+  final notAssigned = 'Nicht zugeordnet';
   String loadSessionsFailed(Object error) =>
       'Sitzungen konnten nicht geladen werden: $error';
   final noSessions = 'Noch keine Sitzungen. Beendete Timer erscheinen hier.';
@@ -583,9 +590,10 @@ class TranslationsDe extends Translations {
   final helpHistoryTitle = 'Verlauf';
   final helpHistoryIntro = 'Deine gespeicherten Lernsitzungen.';
   final helpHistoryBullets = const [
-    'Das Diagramm zeigt deine Lernzeit pro Tag in dieser Woche. Die roten Teile sind die Zeitabschnitte, wo das Handy aufgehoben wurde. Darunter die Gesamtzeit, Anzahl der Sitzungen und wie oft das Handy insgesamt aufgehoben wurde. Nach rechts wischen zeigt die letzte Woche.',
+    'Das Diagramm zeigt deine Lernzeit pro Tag in dieser Woche. Die roten Teile sind die Zeitabschnitte, wo das Handy aufgehoben wurde, die gelben die Pausen. Darunter die Gesamtzeit, Anzahl der Sitzungen und wie oft das Handy insgesamt aufgehoben wurde. Nach rechts wischen zeigt die letzte Woche.',
+    'Über dem Diagramm wechselst du zwischen Lernzeit und Aktivitäten. Tippe auf einen Eintrag der Legende, um ihn im Diagramm hervorzuheben; rechts steht dann seine Zeit statt der Gesamtzeit.',
     'Darunter alle Sitzungen nach Tagen. Hast du nach dem Timer einen Kurs gewählt, steht er bei der Sitzung.',
-    'Jede Sitzung hat eine Zeitleiste: grün, solange das Handy still lag, rot, wenn es aufgehoben wurde, grau für Pausen.',
+    'Jede Sitzung hat eine Zeitleiste: grün, solange das Handy still lag, rot, wenn es aufgehoben wurde, gelb für Pausen.',
     'Mit dem Papierkorb lässt sich eine Sitzung löschen.',
     'Nach unten ziehen lädt die Liste neu.',
   ];
@@ -730,7 +738,8 @@ class TranslationsEn extends Translations {
   final reflectionTimeTitle = 'Split the time';
   String reflectionSum(String duration) => 'Total: $duration';
   final reflectionSplitEvenly = 'Split evenly';
-  final reflectionTimeHint = 'Drag the dots on the edge of the circle to divide the time differently. Tap "Save" to keep it.';
+  final reflectionTimeHint =
+      'Drag the dots on the edge of the circle to divide the time differently. Tap "Save" to keep it.';
   final reflectionDiscard = 'Discard';
   final reflectionContinue = 'Keep studying';
   final reflectionNext = 'Next';
@@ -768,6 +777,9 @@ class TranslationsEn extends Translations {
       : 'The web app refused $count sessions.';
   String syncFailed(String error) => 'Sync failed: $error';
   final paused = 'Paused';
+  final chartStudyTime = 'Study time';
+  final chartActivities = 'Activities';
+  final notAssigned = 'Not assigned';
   String loadSessionsFailed(Object error) => 'Could not load sessions: $error';
   final noSessions = 'No sessions yet. Finished timers show up here.';
   String deleteSessionMessage(String duration, String mode) =>
@@ -903,9 +915,10 @@ class TranslationsEn extends Translations {
   final helpHistoryTitle = 'History';
   final helpHistoryIntro = 'Your saved study sessions.';
   final helpHistoryBullets = const [
-    'The chart shows your study time per day this week; below it the total time, number of sessions and how often the phone was picked up. Swipe right to see last week.',
+    'The chart shows your study time per day this week (red: phone picked up, yellow: pauses); below it the total time, number of sessions and how often the phone was picked up. Swipe right to see last week.',
+    'Above the chart you switch between study time and activities. Tap a legend entry to highlight it in the chart; its time then replaces the total on the right.',
     'Below that all sessions by day. If you picked a course after the timer, it is shown with the session.',
-    'Each session has a timeline: green while the phone lay still, red when it was picked up, grey for pauses.',
+    'Each session has a timeline: green while the phone lay still, red when it was picked up, yellow for pauses.',
     'Use the bin icon to delete a session.',
     'Pull down to reload the list.',
   ];

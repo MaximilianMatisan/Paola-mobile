@@ -1,5 +1,5 @@
-// Analysis tab: the chart of this week's study time (swipe right for last
-// week) and its totals, then all recorded sessions grouped by day. Sessions
+// Analysis tab: the chart of this week's study time or activities (swipe
+// right for last week) with its legend and totals, then all recorded sessions grouped by day. Sessions
 // show the course the user picked after the timer, if any; courses don't
 // filter anything here.
 
@@ -111,7 +111,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   ),
                 )
               else ...[
-                const SessionLegend(),
                 SessionDayList(
                   sessions: _sessions,
                   empty: _error != null

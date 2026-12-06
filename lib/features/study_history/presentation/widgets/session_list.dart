@@ -1,6 +1,7 @@
 // Building blocks for showing recorded timer sessions on the analysis tab:
-// stats row, colour legend and the sessions grouped by day, each with its
-// timeline and, if one was picked, its course.
+// stats row and the sessions grouped by day, each with its timeline, its
+// activities in their chart colours and, if one was picked, its course. The
+// colour legend is under the week chart (chart_parts.dart).
 
 import 'package:flutter/material.dart';
 import 'package:paola_mobile/core/data/local_database.dart';
@@ -9,6 +10,7 @@ import 'package:paola_mobile/core/style/paola_theme.dart';
 import 'package:paola_mobile/features/courses/data/course_repository.dart';
 import 'package:paola_mobile/core/widgets/delete_confirmation.dart';
 import 'package:paola_mobile/features/study_history/data/session_sync.dart';
+import 'package:paola_mobile/features/study_history/presentation/widgets/chart_parts.dart';
 import 'package:paola_mobile/features/study_history/presentation/widgets/sync_data_button.dart';
 import 'package:paola_mobile/features/timer/models/focus_session.dart';
 import 'package:paola_mobile/features/timer/models/study_activity.dart';
@@ -111,53 +113,6 @@ class _Stat extends StatelessWidget {
             fontWeight: FontWeight.w600,
             color: context.colors.textPrimary,
           ),
-        ),
-      ],
-    );
-  }
-}
-
-/// Explains the timeline colours.
-class SessionLegend extends StatelessWidget {
-  const SessionLegend({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 16,
-      runSpacing: 4,
-      children: [
-        _LegendItem(context.colors.primary, context.t.phoneResting),
-        _LegendItem(context.colors.error, context.t.pickedUp),
-        _LegendItem(context.colors.track, context.t.paused),
-      ],
-    );
-  }
-}
-
-class _LegendItem extends StatelessWidget {
-  final Color color;
-  final String label;
-
-  const _LegendItem(this.color, this.label);
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 10,
-          height: 10,
-          decoration: BoxDecoration(
-            color: color,
-            borderRadius: BorderRadius.circular(2),
-          ),
-        ),
-        const SizedBox(width: 6),
-        Text(
-          label,
-          style: TextStyle(fontSize: 12, color: context.colors.textSecondary),
         ),
       ],
     );
@@ -415,6 +370,7 @@ class _SessionRow extends StatelessWidget {
 
 class _ActivityTag extends StatelessWidget {
   static const _iconSize = 20.0;
+  static const _dotSize = 8.0;
 
   final ActivityReflection reflection;
 
@@ -423,6 +379,7 @@ class _ActivityTag extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final mood = reflection.rating;
+    final color = chartColor(reflection.activity, context.colors);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -434,12 +391,31 @@ class _ActivityTag extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
             decoration: ShapeDecoration(
-              color: context.colors.primaryContainer,
+              color: color.withValues(alpha: 0.15),
               shape: const StadiumBorder(),
             ),
-            child: Text(
-              reflection.activity.label(context.t),
-              style: TextStyle(fontSize: 12, color: context.colors.link),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: _dotSize,
+                  height: _dotSize,
+                  decoration: BoxDecoration(
+                    color: color,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    reflection.activity.label(context.t),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: context.colors.textPrimary,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -449,7 +425,7 @@ class _ActivityTag extends StatelessWidget {
 }
 
 /// Paints the periods onto the bar, scaled from the first start to the last
-/// end; pauses stay in the track colour. Pick-ups are drawn last with a
+/// end; the pauses between them in yellow. Pick-ups are drawn last with a
 /// minimum width, so even a few seconds in a long session stay visible.
 class _TimelinePainter extends CustomPainter {
   final List<FocusPeriod> periods;
@@ -475,6 +451,18 @@ class _TimelinePainter extends CustomPainter {
         ? 0
         : t.difference(first).inMilliseconds / total * size.width;
 
+    final pause = Paint()..color = colors.pause;
+    for (var i = 1; i < periods.length; i++) {
+      canvas.drawRect(
+        Rect.fromLTRB(
+          x(periods[i - 1].end),
+          0,
+          x(periods[i].start),
+          size.height,
+        ),
+        pause,
+      );
+    }
     final still = Paint()..color = colors.primary;
     final pickedUp = Paint()..color = colors.error;
     for (final p in periods.where((p) => !p.pickedUp)) {
