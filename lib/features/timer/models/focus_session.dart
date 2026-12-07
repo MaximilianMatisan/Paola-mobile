@@ -42,6 +42,9 @@ class FocusSession {
 
   final bool hadAhaMoment;
 
+  /// Optional description of the aha moment.
+  final String? ahaMomentDescription;
+
   /// The course selected when the session was recorded; null if none was
   /// (offline-only use, or recorded before courses existed in the app).
   final int? courseId;
@@ -53,12 +56,14 @@ class FocusSession {
     this.clientSessionId,
     this.reflection,
     this.hadAhaMoment = false,
+    this.ahaMomentDescription,
     this.courseId,
   });
 
   FocusSession withReflection(
     List<ActivityReflection>? reflection, {
     bool? hadAhaMoment,
+    String? ahaMomentDescription,
   }) => FocusSession(
     start: start,
     mode: mode,
@@ -66,6 +71,7 @@ class FocusSession {
     clientSessionId: clientSessionId,
     reflection: reflection,
     hadAhaMoment: hadAhaMoment ?? this.hadAhaMoment,
+    ahaMomentDescription: ahaMomentDescription ?? this.ahaMomentDescription,
     courseId: courseId,
   );
 
@@ -76,6 +82,7 @@ class FocusSession {
     clientSessionId: clientSessionId,
     reflection: reflection,
     hadAhaMoment: hadAhaMoment,
+    ahaMomentDescription: ahaMomentDescription,
     courseId: courseId,
   );
 
@@ -105,5 +112,6 @@ class FocusSession {
       _ => null,
     },
     hadAhaMoment: json['had_aha_moment'] == true,
+    ahaMomentDescription: json['aha_moment_description'] as String?,
   );
 }

@@ -154,6 +154,10 @@ abstract class Translations {
   String get reflectionNext;
   String get reflectionSave;
   String get reflectionAhaMoment;
+  String get reflectionAhaMomentQuestion;
+  String get reflectionAhaMomentDescription;
+  String get yes;
+  String get no;
   String get activityPrepareLecture;
   String get activityAttendLecture;
   String get activityReviewLecture;
@@ -413,6 +417,10 @@ class TranslationsDe extends Translations {
   final reflectionNext = 'Weiter';
   final reflectionSave = 'Sichern';
   final reflectionAhaMoment = 'Aha-Moment';
+  final reflectionAhaMomentQuestion = 'Hattest du in dieser Sitzung einen Eureka/Aha-Moment?';
+  final reflectionAhaMomentDescription = 'Beschreibe deinen Eureuka/Aha-Moment';
+  final yes = 'Ja';
+  final no = 'Nein';
   final activityPrepareLecture = 'Vorlesung vorbereiten';
   final activityAttendLecture = 'Lehrveranstaltung besuchen / Video ansehen';
   final activityReviewLecture = 'Vorlesung nachbereiten';
@@ -735,6 +743,10 @@ class TranslationsEn extends Translations {
   final reflectionNext = 'Next';
   final reflectionSave = 'Save';
   final reflectionAhaMoment = 'Aha moment';
+  final reflectionAhaMomentQuestion = 'Did you have an Eureka/Aha moment during this session?';
+  final reflectionAhaMomentDescription = 'Describe your Eureka/Aha moment';
+  final yes = 'Yes';
+  final no = 'No';
   final activityPrepareLecture = 'Prepare a lecture';
   final activityAttendLecture = 'Attend a class / watch a video';
   final activityReviewLecture = 'Review a lecture';

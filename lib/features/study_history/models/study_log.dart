@@ -81,6 +81,7 @@ class StudyLog {
 
   final TimerMode mode;
   final bool hadAhaMoment;
+  final String? ahaMomentDescription;
   final List<StudyLogInterruption> interruptions;
   final List<ActivityReflection> reflection;
 
@@ -94,6 +95,7 @@ class StudyLog {
     required this.duration,
     required this.mode,
     this.hadAhaMoment = false,
+    this.ahaMomentDescription,
     this.interruptions = const [],
     this.reflection = const [],
   });
@@ -139,6 +141,7 @@ class StudyLog {
       duration: session.duration,
       mode: session.mode,
       hadAhaMoment: session.hadAhaMoment,
+      ahaMomentDescription: session.ahaMomentDescription,
       interruptions: interruptions,
       reflection: session.reflection ?? const [],
     );
@@ -159,6 +162,7 @@ class StudyLog {
           TimerMode.values.asNameMap()[json['timer_mode']] ??
           TimerMode.stopwatch,
       hadAhaMoment: json['had_aha_moment'] == true,
+      ahaMomentDescription: json['aha_moment_description'] as String?,
       interruptions: [
         for (final i in (json['interruptions'] as List?) ?? const [])
           ?StudyLogInterruption.fromJson(Map<String, dynamic>.from(i as Map)),
@@ -179,6 +183,7 @@ class StudyLog {
     'duration': duration.inSeconds,
     'timer_mode': mode.name,
     'had_aha_moment': hadAhaMoment,
+    'aha_moment_description': ahaMomentDescription,
     'interruptions': [for (final i in interruptions) i.toJson()],
     'reflection': [for (final r in reflection) r.toJson()],
   };
@@ -217,6 +222,7 @@ class StudyLog {
       clientSessionId: clientSessionId,
       reflection: reflection.isEmpty ? null : reflection,
       hadAhaMoment: hadAhaMoment,
+      ahaMomentDescription: ahaMomentDescription,
       courseId: courseId,
     );
   }

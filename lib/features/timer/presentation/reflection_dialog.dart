@@ -35,6 +35,9 @@ class ReflectionResult {
   final List<ActivityReflection>? reflection;
   final bool hadAhaMoment;
 
+  /// Optional description of the aha moment.
+  final String? ahaMomentDescription;
+
   /// The course the user picked; null if none (it is optional).
   final int? courseId;
 
@@ -42,6 +45,7 @@ class ReflectionResult {
     this.action, [
     this.reflection,
     this.hadAhaMoment = false,
+    this.ahaMomentDescription,
     this.courseId,
   ]);
 }
@@ -102,8 +106,15 @@ class _ReflectionDialogState extends State<_ReflectionDialog> {
   final _selected = <StudyActivity>{};
   final _ratings = <StudyActivity, Mood>{};
   final _seconds = <StudyActivity, int>{};
-  bool _hadAhaMoment = false;
+  bool? _ahaMomentAnswer;
+  final _ahaMomentDescription = TextEditingController();
   int? _courseId;
+
+  @override
+  void dispose() {
+    _ahaMomentDescription.dispose();
+    super.dispose();
+  }
 
   /// Where the pie's first section starts, in seconds from 12 o'clock.
   int _pieOffset = 0;
@@ -114,8 +125,24 @@ class _ReflectionDialogState extends State<_ReflectionDialog> {
       if (_selected.contains(a)) a,
   ];
 
-  int get _stepCount => _selected.length > 1 ? 3 : 2;
+  int get _stepCount {
+    // Base steps: activities (0) + ratings (1)
+    var count = 2;
+    // Add aha moment description step if answered yes
+    if (_ahaMomentAnswer == true) count++;
+    // Add time split step if multiple activities
+    if (_selected.length > 1) count++;
+    return count;
+  }
   bool get _lastStep => _step == _stepCount - 1;
+
+  void _adjustStepAfterAhaAnswerChange() {
+    // If we changed the answer and the current step is now beyond the step count,
+    // adjust it to the last valid step
+    if (_step >= _stepCount) {
+      _step = _stepCount - 1;
+    }
+  }
 
   void _toggle(StudyActivity a) {
     setState(() {
@@ -188,7 +215,8 @@ class _ReflectionDialogState extends State<_ReflectionDialog> {
     ReflectionResult(
       action,
       action == ReflectionAction.save ? _reflection : null,
-      _hadAhaMoment,
+      _ahaMomentAnswer == true,
+      _ahaMomentAnswer == true ? _ahaMomentDescription.text : null,
       _courseId,
     ),
   );
@@ -225,6 +253,8 @@ class _ReflectionDialogState extends State<_ReflectionDialog> {
                 child: switch (_step) {
                   0 => _activitiesStep(),
                   1 => _ratingsStep(),
+                  _ when _ahaMomentAnswer == true && _step == 2 =>
+                    _ahaMomentDescriptionStep(),
                   _ => _timeStep(),
                 },
               ),
@@ -249,7 +279,7 @@ class _ReflectionDialogState extends State<_ReflectionDialog> {
                   Expanded(
                     child: PaolaButton(
                       label: _lastStep ? t.reflectionSave : t.reflectionNext,
-                      onPressed: _selected.isEmpty
+                      onPressed: _selected.isEmpty || (_step == 1 && _ahaMomentAnswer == null)
                           ? null
                           : _lastStep
                           ? () => _close(ReflectionAction.save)
@@ -307,14 +337,6 @@ class _ReflectionDialogState extends State<_ReflectionDialog> {
                     : context.colors.track,
               ),
             ),
-          IconButton(
-            tooltip: context.t.reflectionAhaMoment,
-            icon: Icon(
-              _hadAhaMoment ? Icons.star : Icons.star_border,
-              color: context.colors.textPrimary,
-            ),
-            onPressed: () => setState(() => _hadAhaMoment = !_hadAhaMoment),
-          ),
           IconButton(
             tooltip: material.closeButtonTooltip,
             icon: Icon(Icons.close, color: context.colors.textPrimary),
@@ -415,6 +437,41 @@ class _ReflectionDialogState extends State<_ReflectionDialog> {
           ],
         ),
       ],
+      const Padding(
+        padding: EdgeInsets.symmetric(vertical: 20),
+        child: Hairline(),
+      ),
+      _Heading(context.t.reflectionAhaMomentQuestion),
+      const SizedBox(height: 12),
+      Row(
+        children: [
+          Expanded(
+            child: PaolaButton(
+              label: context.t.yes,
+              style: _ahaMomentAnswer == true
+                  ? PaolaButtonStyle.primary
+                  : PaolaButtonStyle.secondary,
+              onPressed: () => setState(() {
+                _ahaMomentAnswer = true;
+                _adjustStepAfterAhaAnswerChange();
+              }),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: PaolaButton(
+              label: context.t.no,
+              style: _ahaMomentAnswer == false
+                  ? PaolaButtonStyle.primary
+                  : PaolaButtonStyle.secondary,
+              onPressed: () => setState(() {
+                _ahaMomentAnswer = false;
+                _adjustStepAfterAhaAnswerChange();
+              }),
+            ),
+          ),
+        ],
+      ),
     ],
   );
 
@@ -525,6 +582,24 @@ class _ReflectionDialogState extends State<_ReflectionDialog> {
       ],
     );
   }
+
+  Widget _ahaMomentDescriptionStep() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      _Heading(context.t.reflectionAhaMomentDescription),
+      const SizedBox(height: 12),
+      TextField(
+        controller: _ahaMomentDescription,
+        decoration: InputDecoration(
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(PaolaRadius.control),
+          ),
+        ),
+        maxLines: 4,
+        minLines: 4,
+      ),
+    ],
+  );
 }
 
 class _Heading extends StatelessWidget {

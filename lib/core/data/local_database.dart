@@ -21,6 +21,9 @@
 //   course_id          course the user picked after the session, NULL = none;
 //                      optional
 //
+// focus_sessions:
+//   aha_moment_description  TEXT, NULL = no description
+//
 // focus_sessions has no migrations yet: after a change of its schema the app
 // is reinstalled.
 //
@@ -59,7 +62,8 @@ class LocalDatabase {
   static const _file = 'paola.db';
 
   /// 2: exercise_sheet and exercise dropped, the app no longer shows sheets.
-  static const _version = 2;
+  /// 3: added aha_moment_description column to focus_sessions
+  static const _version = 3;
   static const _sessions = 'focus_sessions';
 
   static const _sessionsTable =
@@ -72,6 +76,7 @@ class LocalDatabase {
       periods TEXT NOT NULL,
       reflection TEXT,
       had_aha_moment INTEGER NOT NULL DEFAULT 0,
+      aha_moment_description TEXT,
       pending INTEGER NOT NULL DEFAULT 1,
       deleted INTEGER NOT NULL DEFAULT 0,
       course_id INTEGER
@@ -164,6 +169,11 @@ class LocalDatabase {
           await db.execute('DROP TABLE IF EXISTS exercise_sheet');
           await db.execute('DROP TABLE IF EXISTS exercise');
         }
+        if (from < 3) {
+          await db.execute(
+            'ALTER TABLE $_sessions ADD COLUMN aha_moment_description TEXT',
+          );
+        }
       },
     );
   }
@@ -185,6 +195,7 @@ class LocalDatabase {
       null => null,
     },
     'had_aha_moment': s.hadAhaMoment ? 1 : 0,
+    'aha_moment_description': s.ahaMomentDescription,
     'course_id': s.courseId,
   };
 
@@ -199,6 +210,7 @@ class LocalDatabase {
           _ => null,
         },
         'had_aha_moment': row['had_aha_moment'] == 1,
+        'aha_moment_description': row['aha_moment_description'] as String?,
       }).inCourse(row['course_id'] as int?);
 
   /// Stores [session], replacing one with the same start, and marks it to be

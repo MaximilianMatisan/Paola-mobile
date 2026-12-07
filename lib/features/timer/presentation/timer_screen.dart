@@ -345,6 +345,7 @@ class TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
               .withReflection(
                 answered ? result.reflection : null,
                 hadAhaMoment: result.hadAhaMoment,
+                ahaMomentDescription: result.ahaMomentDescription,
               )
               .inCourse(result.courseId),
         )
