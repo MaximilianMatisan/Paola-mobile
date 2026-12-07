@@ -1,6 +1,5 @@
-// Settings: change nickname, toggle dark mode, choose the language, hide the
-// timer's time, check timer notifications and set up the (optional) web app
-// connection. Everything except the web app part is stored on the device.
+// Settings: toggle dark mode, choose the language, hide the timer's time,
+// check timer notifications and set up the (optional) web app connection. Everything except the web app part is stored on the device.
 
 import 'dart:async';
 
@@ -35,7 +34,6 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen>
     with WidgetsBindingObserver {
   final _api = PaolaApi.instance;
-  final _nickname = TextEditingController(text: LocalSettings.nickname.value);
   final _courseCode = TextEditingController();
   bool _joining = false;
 
@@ -70,7 +68,6 @@ class _SettingsScreenState extends State<SettingsScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     CourseRepository.instance.sessionExpired.removeListener(_sessionExpired);
-    _nickname.dispose();
     _courseCode.dispose();
     super.dispose();
   }
@@ -101,15 +98,6 @@ class _SettingsScreenState extends State<SettingsScreen>
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(text(context.t))));
-  }
-
-  Future<void> _saveNickname() async {
-    final name = _nickname.text.trim();
-    if (name.isEmpty) return;
-    FocusScope.of(context).unfocus();
-    await LocalSettings.setNickname(name);
-    if (mounted) setState(() {});
-    _showMessage((t) => t.nicknameSaved);
   }
 
   Future<void> _setThemeMode(ThemeMode mode) async {
@@ -250,9 +238,7 @@ class _SettingsScreenState extends State<SettingsScreen>
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    final name = LocalSettings.nickname.value;
     final connected = _api.loggedIn;
-    final initial = name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase();
 
     return Scaffold(
       backgroundColor: context.colors.background,
@@ -273,59 +259,6 @@ class _SettingsScreenState extends State<SettingsScreen>
           ),
           children: [
             ScreenTitle(t.settingsTitle),
-            _Group(
-              label: t.profile,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 36,
-                      height: 36,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: context.colors.primaryContainer,
-                        borderRadius: BorderRadius.circular(
-                          PaolaRadius.control,
-                        ),
-                      ),
-                      child: Text(
-                        initial,
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          color: context.colors.primary,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _RowText(
-                        title: name.isEmpty ? t.nickname : name,
-                        subtitle: t.savedOnDevice,
-                        bold: true,
-                      ),
-                    ),
-                  ],
-                ),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _TextInput(
-                        controller: _nickname,
-                        hint: t.nickname,
-                        onSubmitted: (_) => _saveNickname(),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    PaolaButton(
-                      label: t.save,
-                      style: PaolaButtonStyle.secondary,
-                      onPressed: _saveNickname,
-                    ),
-                  ],
-                ),
-              ],
-            ),
             _Group(
               label: t.appearance,
               children: [
@@ -569,13 +502,8 @@ class _Group extends StatelessWidget {
 class _RowText extends StatelessWidget {
   final String title;
   final String subtitle;
-  final bool bold;
 
-  const _RowText({
-    required this.title,
-    required this.subtitle,
-    this.bold = false,
-  });
+  const _RowText({required this.title, required this.subtitle});
 
   @override
   Widget build(BuildContext context) {
@@ -587,7 +515,7 @@ class _RowText extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
             fontSize: 16,
-            fontWeight: bold ? FontWeight.w500 : FontWeight.w400,
+            fontWeight: FontWeight.w400,
             color: context.colors.textPrimary,
           ),
         ),

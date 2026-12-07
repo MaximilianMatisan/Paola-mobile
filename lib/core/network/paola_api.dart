@@ -16,7 +16,6 @@
 //   GET  /api/study_log/mine -> { sessions: [{id, client_session_id, start, ..., interruptions, reflection}] }
 //   POST /api/study_log/save {client_session_id, course_id (or null), start, end, duration, timer_mode, ...} -> { id }
 //   POST /api/study_log/delete {ids} -> { deleted }
-//   POST /api/user/update   {id, nickname}
 //   GET  /api/user/preferences -> { preferences: {dark_mode, language, ...} }
 //   POST /api/user/preferences {all preference flags}
 //   POST /api/user/request_deletion {reasons, comment}
@@ -258,11 +257,6 @@ class PaolaApi {
       seconds += (log['duration'] as num?)?.toInt() ?? 0;
     }
     return Duration(seconds: seconds);
-  }
-
-  /// see /api/user/update of paola web app
-  Future<void> updateNickname(int userId, String nickname) async {
-    await _post('/api/user/update', {'id': userId, 'nickname': nickname});
   }
 
   /// Raw preference flags (dark_mode, data_sharing, …) as 0/1.

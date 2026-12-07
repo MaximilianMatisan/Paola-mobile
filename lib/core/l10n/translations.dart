@@ -216,9 +216,7 @@ abstract class Translations {
 
   // ---------- Settings - features/settings/presentation ----------
   String get settingsTitle;
-  String get profile;
   String get loggedIn;
-  String get savedOnDevice;
   String get contact;
   String get contactDesc;
   String get contactWrite;
@@ -232,8 +230,6 @@ abstract class Translations {
   String get unsyncedChangesTitle;
   String disconnectUnsyncedMessage(int count);
   String connectUnsyncedMessage(int count);
-  String get nickname;
-  String get nicknameSaved;
   String get appearance;
   String get colorScheme;
   String get colorSchemeDesc;
@@ -497,9 +493,7 @@ class TranslationsDe extends Translations {
 
   // ---------- Einstellungen ----------
   final settingsTitle = 'Einstellungen';
-  final profile = 'Profil';
   final loggedIn = 'Angemeldet';
-  final savedOnDevice = 'Auf diesem Gerät gespeichert';
   final contact = 'Kontakt';
   final contactDesc = 'Fragen oder Probleme? Schreib uns.';
   final contactWrite = 'Mail';
@@ -527,8 +521,6 @@ class TranslationsDe extends Translations {
       : '$count Änderungen (neue oder gelöschte Sitzungen) sind noch nicht in '
             'einer Web-App. Beim Verbinden werden die Sitzungen auf diesem '
             'Gerät durch die des Kontos ersetzt, sie gehen dabei verloren.';
-  final nickname = 'Spitzname';
-  final nicknameSaved = 'Spitzname gespeichert';
   final appearance = 'Darstellung';
   final colorScheme = 'Farbschema';
   final colorSchemeDesc = 'Automatisch, hell oder dunkel';
@@ -598,10 +590,8 @@ class TranslationsDe extends Translations {
     'Nach unten ziehen lädt die Liste neu.',
   ];
   final helpSettingsTitle = 'Einstellungen';
-  final helpSettingsIntro =
-      'Profil, Darstellung und die Verbindung zur Web-App.';
+  final helpSettingsIntro = 'Darstellung und die Verbindung zur Web-App.';
   final helpSettingsBullets = const [
-    'Spitzname ändern und speichern.',
     'Deine Daten, Dark Mode und Sprache werden auf diesem Gerät gespeichert.',
     'Timer-Benachrichtigungen zeigen den laufenden Timer auf dem Sperrbildschirm und melden das Ende einer Pomodoro oder Pause.',
     'Unter „Web-App“ meldest du dich bei der Paola-Web-App an. Ist sie verbunden, kannst du dort auch die Löschung deiner Daten anfragen.',
@@ -824,9 +814,7 @@ class TranslationsEn extends Translations {
 
   // ---------- Settings ----------
   final settingsTitle = 'Settings';
-  final profile = 'Profile';
   final loggedIn = 'Logged in';
-  final savedOnDevice = 'Saved on this device';
   final contact = 'Contact';
   final contactDesc = 'Questions or problems? Write to us.';
   final contactWrite = 'Mail';
@@ -853,8 +841,6 @@ class TranslationsEn extends Translations {
       : "$count changes (new or deleted sessions) aren't in a web app yet. "
             'Connecting replaces the sessions on this device with the '
             "account's, so they are lost.";
-  final nickname = 'Nickname';
-  final nicknameSaved = 'Nickname saved';
   final appearance = 'Appearance';
   final colorScheme = 'Color scheme';
   final colorSchemeDesc = 'Automatic, light or dark';
@@ -923,9 +909,8 @@ class TranslationsEn extends Translations {
     'Pull down to reload the list.',
   ];
   final helpSettingsTitle = 'Settings';
-  final helpSettingsIntro = 'Profile, appearance and the web app connection.';
+  final helpSettingsIntro = 'Appearance and the web app connection.';
   final helpSettingsBullets = const [
-    'Change your nickname and save it.',
     'Your data, dark mode and language are stored on this device.',
     'Timer notifications show the running timer on the lock screen and alert you when a pomodoro or break ends.',
     'Under "Web app" you log in to the Paola web app. Once it is connected you can also request the deletion of your data there.',
