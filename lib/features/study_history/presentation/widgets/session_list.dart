@@ -12,6 +12,7 @@ import 'package:paola_mobile/features/courses/data/course_repository.dart';
 import 'package:paola_mobile/core/widgets/delete_confirmation.dart';
 import 'package:paola_mobile/features/study_history/data/session_sync.dart';
 import 'package:paola_mobile/features/study_history/presentation/widgets/activity_breakdown.dart';
+import 'package:paola_mobile/features/study_history/presentation/widgets/edit_session_dialog.dart';
 import 'package:paola_mobile/features/study_history/presentation/widgets/sync_data_button.dart';
 import 'package:paola_mobile/features/timer/models/focus_session.dart';
 
@@ -35,9 +36,9 @@ extension SessionStats on FocusSession {
       .fold(Duration.zero, (sum, p) => sum + p.duration);
 }
 
-/// Asks, then deletes [s] from the local database. The screens reload via
-/// [LocalDatabase.sessionsChanged].
-Future<void> deleteSessionWithConfirmation(
+/// Asks, then deletes [s] from the local database; returns whether it was
+/// deleted. The screens reload via [LocalDatabase.sessionsChanged].
+Future<bool> deleteSessionWithConfirmation(
   BuildContext context,
   FocusSession s,
 ) async {
@@ -50,14 +51,36 @@ Future<void> deleteSessionWithConfirmation(
       mode,
     ),
   );
-  if (!confirmed || !context.mounted) return;
+  if (!confirmed || !context.mounted) return false;
   try {
     await LocalDatabase.instance.deleteSession(s);
+    return true;
+  } catch (e) {
+    if (!context.mounted) return false;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(context.t.deletingFailed(e))));
+    return false;
+  }
+}
+
+/// Opens the dialog to edit [s]'s reflection (mood ratings and time split);
+/// saves the new reflection if it was changed. [onDelete] is called from the
+/// dialog's delete button.
+Future<void> editSessionWithDialog(BuildContext context, FocusSession s) async {
+  final reflection = await showEditSessionDialog(
+    context,
+    s,
+    () => deleteSessionWithConfirmation(context, s),
+  );
+  if (reflection == null || !context.mounted) return;
+  try {
+    await LocalDatabase.instance.saveSession(s.withReflection(reflection));
   } catch (e) {
     if (!context.mounted) return;
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(SnackBar(content: Text(context.t.deletingFailed(e))));
+    ).showSnackBar(SnackBar(content: Text(context.t.saveSessionFailed(e))));
   }
 }
 
@@ -164,6 +187,7 @@ class _SessionDayListState extends State<SessionDayList> {
       groups.putIfAbsent(_day(s.start), () => []).add(s);
     }
     final newest = groups.keys.first;
+    final newestSession = sorted.first;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -171,6 +195,7 @@ class _SessionDayListState extends State<SessionDayList> {
           _DayGroup(
             label: _dayLabel(context, day),
             sessions: daySessions,
+            newest: newestSession,
             open: _toggled[day] ?? day == newest,
             onToggle: (open) => setState(() => _toggled[day] = open),
           ),
@@ -187,12 +212,14 @@ class _DayGroup extends StatelessWidget {
 
   final String label;
   final List<FocusSession> sessions;
+  final FocusSession newest;
   final bool open;
   final ValueChanged<bool> onToggle;
 
   const _DayGroup({
     required this.label,
     required this.sessions,
+    required this.newest,
     required this.open,
     required this.onToggle,
   });
@@ -247,8 +274,7 @@ class _DayGroup extends StatelessWidget {
                           ?CourseRepository.instance.find(s.courseId)?.title,
                         ].join(', '),
                         session: s,
-                        onDelete: () =>
-                            deleteSessionWithConfirmation(context, s),
+                        isNewest: s == newest,
                       ),
                   ],
                 )
@@ -259,20 +285,20 @@ class _DayGroup extends StatelessWidget {
   }
 }
 
-/// One session: duration and mode, a delete button, the activities (if
-/// reflected), the timeline and below it start time, pick-ups and end time.
-/// Separated by a line underneath.
+/// One session: duration and mode, an edit button if it is the newest
+/// session, the activities (if reflected), the timeline and below it start
+/// time, pick-ups and end time. Separated by a line underneath.
 class _SessionRow extends StatelessWidget {
   final String title;
   final String meta;
   final FocusSession session;
-  final VoidCallback onDelete;
+  final bool isNewest;
 
   const _SessionRow({
     required this.title,
     required this.meta,
     required this.session,
-    required this.onDelete,
+    required this.isNewest,
   });
 
   @override
@@ -316,21 +342,26 @@ class _SessionRow extends StatelessWidget {
                   ],
                 ),
               ),
-              ValueListenableBuilder(
-                valueListenable: SessionSync.instance.syncing,
-                builder: (context, syncing, _) => IconButton(
-                  onPressed: syncing ? null : onDelete,
-                  tooltip: context.t.deleteSession,
-                  visualDensity: VisualDensity.compact,
-                  icon: Icon(
-                    Icons.delete_outline,
-                    size: 20,
-                    color: syncing
-                        ? context.colors.textSecondary.withValues(alpha: 0.35)
-                        : context.colors.textSecondary,
+              // Only the newest session can be edited here (its dialog also
+              // offers deleting it); older ones are managed via the web app.
+              if (isNewest)
+                ValueListenableBuilder(
+                  valueListenable: SessionSync.instance.syncing,
+                  builder: (context, syncing, _) => IconButton(
+                    onPressed: syncing
+                        ? null
+                        : () => editSessionWithDialog(context, session),
+                    tooltip: context.t.editSession,
+                    visualDensity: VisualDensity.compact,
+                    icon: Icon(
+                      Icons.edit_outlined,
+                      size: 20,
+                      color: syncing
+                          ? context.colors.textSecondary.withValues(alpha: 0.35)
+                          : context.colors.textSecondary,
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
           if (session.reflection?.isNotEmpty ?? false) ...[
