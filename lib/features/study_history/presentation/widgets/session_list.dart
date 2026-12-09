@@ -7,6 +7,7 @@
 import 'package:flutter/material.dart';
 import 'package:paola_mobile/core/data/local_database.dart';
 import 'package:paola_mobile/core/l10n/app_language.dart';
+import 'package:paola_mobile/core/l10n/translations.dart';
 import 'package:paola_mobile/core/style/paola_theme.dart';
 import 'package:paola_mobile/features/courses/data/course_repository.dart';
 import 'package:paola_mobile/core/widgets/delete_confirmation.dart';
@@ -26,6 +27,22 @@ String formatSessionDuration(Duration d) {
   final h = d.inHours;
   final m = d.inMinutes % 60;
   return h > 0 ? '$h h ${_two(m)} min' : '$m min';
+}
+
+/// Today, yesterday, the weekday within the last week, otherwise the date.
+String formatSessionDay(Translations t, DateTime day) {
+  final now = DateTime.now();
+  // Compared as UTC dates: local midnights are 23 or 25 hours apart on the
+  // days the clocks change, which would throw off inDays.
+  final diff = DateTime.utc(
+    now.year,
+    now.month,
+    now.day,
+  ).difference(DateTime.utc(day.year, day.month, day.day)).inDays;
+  if (diff == 0) return t.today;
+  if (diff == 1) return t.yesterday;
+  if (diff > 0 && diff < 7) return t.weekdays[day.weekday - 1];
+  return '${day.day}.${day.month}.${day.year}';
 }
 
 extension SessionStats on FocusSession {
@@ -161,14 +178,6 @@ class SessionDayList extends StatefulWidget {
 class _SessionDayListState extends State<SessionDayList> {
   final _toggled = <DateTime, bool>{};
 
-  String _dayLabel(BuildContext context, DateTime day) {
-    final diff = _day(DateTime.now()).difference(day).inDays;
-    if (diff == 0) return context.t.today;
-    if (diff == 1) return context.t.yesterday;
-    if (diff > 0 && diff < 7) return context.t.weekdays[day.weekday - 1];
-    return '${day.day}.${day.month}.${day.year}';
-  }
-
   @override
   Widget build(BuildContext context) {
     if (widget.sessions.isEmpty) {
@@ -193,7 +202,7 @@ class _SessionDayListState extends State<SessionDayList> {
       children: [
         for (final MapEntry(key: day, value: daySessions) in groups.entries)
           _DayGroup(
-            label: _dayLabel(context, day),
+            label: formatSessionDay(context.t, day),
             sessions: daySessions,
             newest: newestSession,
             open: _toggled[day] ?? day == newest,

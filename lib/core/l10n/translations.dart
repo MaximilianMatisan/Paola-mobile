@@ -125,7 +125,6 @@ abstract class Translations {
   String get sensorUnavailable;
   String phoneMoved(int seconds);
   String get history;
-  String yesterdayMinutes(int minutes);
 
   // ---------- Main environment - core/navigation/main_environment.dart ----------
   String get leaveTimerTitle;
@@ -393,7 +392,6 @@ class TranslationsDe extends Translations {
   final sensorUnavailable = 'Bewegungssensor nicht verfügbar';
   String phoneMoved(int seconds) => 'Handy bewegt. Pause beginnt in $seconds s';
   final history = 'Verlauf';
-  String yesterdayMinutes(int minutes) => 'Gestern $minutes Min';
 
   // ---------- Hauptumgebung ----------
   final leaveTimerTitle = 'Timer läuft noch';
@@ -732,7 +730,6 @@ class TranslationsEn extends Translations {
   final sensorUnavailable = 'Motion sensor unavailable';
   String phoneMoved(int seconds) => 'Phone moved. Pausing in $seconds s';
   final history = 'History';
-  String yesterdayMinutes(int minutes) => 'Yesterday $minutes min';
 
   // ---------- Main environment ----------
   final leaveTimerTitle = 'Timer still running';

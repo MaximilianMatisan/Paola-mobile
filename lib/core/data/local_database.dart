@@ -287,6 +287,24 @@ class LocalDatabase {
         .fold<Duration>(Duration.zero, (sum, s) => sum + s.duration);
   }
 
+  /// The newest day (local time, midnight) a recorded session started on,
+  /// with its total study time; null if there are no sessions.
+  Future<({DateTime day, Duration total})?> latestStudyDay() async {
+    final newest = await _open.query(
+      _sessions,
+      columns: ['session_start'],
+      where: 'deleted = 0',
+      orderBy: 'session_start DESC',
+      limit: 1,
+    );
+    if (newest.isEmpty) return null;
+    final start = DateTime.fromMillisecondsSinceEpoch(
+      newest.single['session_start'] as int,
+    );
+    final day = DateTime(start.year, start.month, start.day);
+    return (day: day, total: await studyTimeOn(day));
+  }
+
   // ---------- Sync with the web app (study_history/data/session_sync.dart) ----------
 
   /// Sessions recorded here that the web app doesn't have yet, oldest first.

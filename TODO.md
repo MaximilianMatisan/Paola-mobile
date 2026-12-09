@@ -51,3 +51,9 @@
 ## 30.11.
 * [ ] runterziehen auf dem history tab synced die app
 * [ ] Bugfix: history verlinkung auf timer screen zeigt richtige werte
+* [ ] Designvorschläge für neue analyse tab stats bzgl mobile nutzung in der webapp an abdullah
+
+---
+## 30.11.
+* [ ] runterziehen auf dem history tab synced die app
+* [x] Bugfix: history verlinkung auf timer screen zeigt falsche werte

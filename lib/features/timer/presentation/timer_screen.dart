@@ -15,6 +15,7 @@ import 'package:flutter/services.dart';
 
 import 'package:paola_mobile/core/data/local_database.dart';
 import 'package:paola_mobile/features/study_history/data/session_sync.dart';
+import 'package:paola_mobile/features/study_history/presentation/widgets/session_list.dart';
 import 'package:paola_mobile/features/timer/models/focus_session.dart';
 import 'package:paola_mobile/features/timer/services/movement_sensor.dart';
 import 'package:paola_mobile/core/style/paola_theme.dart';
@@ -63,7 +64,8 @@ class TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
   /// current block, as one session, when the user finishes.
   final _blocks = <FocusSession>[];
 
-  late Future<Duration> _yesterday = _loadYesterday();
+  /// Newest day with recorded sessions, shown next to the history link.
+  late var _latestDay = LocalDatabase.instance.latestStudyDay();
 
   bool get _running => _runStart != null;
 
@@ -91,16 +93,13 @@ class TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
   Duration get _elapsed =>
       _running ? _banked + DateTime.now().difference(_runStart!) : _banked;
 
-  Future<Duration> _loadYesterday() {
-    final y = DateTime.now().subtract(const Duration(days: 1));
-    return LocalDatabase.instance.studyTimeOn(y);
-  }
-
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     HideTime.enabled.addListener(_onHideTimeChanged);
+    // Saved, edited, deleted or synced sessions change the newest day.
+    LocalDatabase.instance.sessionsChanged.addListener(_reloadLatestDay);
     _dropStaleLiveActivityResults();
     // A reminder from before the app was (re)started belongs to no timer.
     TimerNotification.cancelReminder();
@@ -110,6 +109,7 @@ class TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     HideTime.enabled.removeListener(_onHideTimeChanged);
+    LocalDatabase.instance.sessionsChanged.removeListener(_reloadLatestDay);
     _ticker?.cancel();
     _sensor.dispose();
     TimerNotification.cancel();
@@ -119,7 +119,20 @@ class TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _syncFromLiveActivity();
+    if (state == AppLifecycleState.resumed) {
+      _syncFromLiveActivity();
+      // The day label ("today", "yesterday") may be out of date after
+      // midnight.
+      setState(() {});
+    }
+  }
+
+  void _reloadLatestDay() {
+    if (!mounted) return;
+    // Block body: setState must not get the Future back.
+    setState(() {
+      _latestDay = LocalDatabase.instance.latestStudyDay();
+    });
   }
 
   /// A Live Activity and its results from before the app was (re)started
@@ -554,8 +567,8 @@ class TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
         child: RefreshIndicator(
           color: context.colors.primary,
           onRefresh: () async {
-            setState(() => _yesterday = _loadYesterday());
-            await _yesterday.catchError((_) => Duration.zero);
+            _reloadLatestDay();
+            await _latestDay.catchError((_) => null);
           },
           child: ListView(
             padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
@@ -585,15 +598,16 @@ class TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
               else
                 ..._runControls(),
               const SizedBox(height: 24),
-              FutureBuilder<Duration>(
-                future: _yesterday,
+              FutureBuilder(
+                future: _latestDay,
                 builder: (context, snap) => _HistoryLink(
                   onTap: widget.onOpenHistory,
-                  yesterday: switch (snap) {
+                  // Nothing until a session is recorded.
+                  latestDay: switch (snap) {
                     AsyncSnapshot(hasError: true) => null,
-                    AsyncSnapshot(:final data?) => context.t.yesterdayMinutes(
-                      data.inMinutes,
-                    ),
+                    AsyncSnapshot(data: (:final day, :final total)?) =>
+                      '${formatSessionDay(context.t, day)} '
+                          '${formatSessionDuration(total)}',
                     _ => null,
                   },
                 ),
@@ -1285,13 +1299,13 @@ class _RingPainter extends CustomPainter {
       old.progress != progress || old.colors != colors;
 }
 
-/// Row between two lines that opens the history, with yesterday's study
-/// time on the right.
+/// Row between two lines that opens the history, with the newest day's
+/// study time on the right.
 class _HistoryLink extends StatelessWidget {
   final VoidCallback onTap;
-  final String? yesterday;
+  final String? latestDay;
 
-  const _HistoryLink({required this.onTap, this.yesterday});
+  const _HistoryLink({required this.onTap, this.latestDay});
 
   @override
   Widget build(BuildContext context) {
@@ -1315,9 +1329,9 @@ class _HistoryLink extends StatelessWidget {
               ),
             ),
             const Spacer(),
-            if (yesterday != null)
+            if (latestDay != null)
               Text(
-                yesterday!,
+                latestDay!,
                 style: TextStyle(
                   fontSize: 14,
                   color: context.colors.textSecondary,
