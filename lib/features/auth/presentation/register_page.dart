@@ -8,13 +8,18 @@ class RegisterPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Check if we're in initial login flow (passed from LoginForm)
+    final isInitialLogin = ModalRoute.of(context)?.settings.arguments as bool? ?? false;
+    
     return Scaffold(
-      appBar: AppBar(backgroundColor: context.colors.background),
+      appBar: isInitialLogin
+          ? null
+          : AppBar(backgroundColor: context.colors.background),
       backgroundColor: context.colors.background,
-      body: const SafeArea(
+      body: SafeArea(
         child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: AuthLayout.pagePadding),
-          child: RegisterForm(),
+          padding: const EdgeInsets.symmetric(horizontal: AuthLayout.pagePadding),
+          child: RegisterForm(isInitialLogin: isInitialLogin),
         ),
       ),
     );

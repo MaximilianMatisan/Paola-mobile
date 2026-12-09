@@ -31,6 +31,7 @@
 
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:http/http.dart' as http;
 import 'package:paola_mobile/core/l10n/app_language.dart';
@@ -66,6 +67,9 @@ class PaolaApi {
   /// its first call, which alone can take longer than [_timeout].
   static const _slowTimeout = Duration(seconds: 30);
 
+  /// Notifier for login state changes
+  final ValueNotifier<bool> loggedInNotifier = ValueNotifier<bool>(false);
+
   /// Server from .env, e.g. http://localhost:3000.
   late final String defaultServerUrl;
 
@@ -88,6 +92,7 @@ class PaolaApi {
     final prefs = await SharedPreferences.getInstance();
     _useServer(prefs.getString(_prefsServerUrl) ?? defaultServerUrl);
     _sessionCookie = prefs.getString(_prefsCookie);
+    loggedInNotifier.value = _sessionCookie != null;
   }
 
   static String _normalize(String url) =>
@@ -154,11 +159,13 @@ class PaolaApi {
     }
     _sessionCookie = match.group(1);
     await _persist();
+    loggedInNotifier.value = true;
   }
 
   Future<void> logout() async {
     _sessionCookie = null;
     await _persist();
+    loggedInNotifier.value = false;
   }
 
   Future<dynamic> _get(

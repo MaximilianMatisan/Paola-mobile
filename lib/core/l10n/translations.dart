@@ -37,6 +37,8 @@ abstract class Translations {
   String get cancel;
   String get delete;
   String get ok;
+  String get back;
+  String get next;
   String get turnOn;
   String get logOut;
   String get noConnection;
@@ -49,6 +51,9 @@ abstract class Translations {
   String get errorLogin;
   String get errorRegister;
   String get errorDeletionFailed;
+
+  // ---------- Auth ----------
+  String get loggedOut;
 
   // ---------- Bottom bar - core/navigation/bottom_bar.dart ----------
   String get navHome;
@@ -156,6 +161,12 @@ abstract class Translations {
   String get reflectionAhaMoment;
   String get reflectionAhaMomentQuestion;
   String get reflectionAhaMomentDescription;
+
+  // ---------- Edit session - features/study_history/presentation/widgets/edit_session_dialog.dart ----------
+  String get editSession;
+  String get editMoodTitle;
+  String get noActivitiesToEdit;
+
   String get yes;
   String get no;
   String get activityPrepareLecture;
@@ -283,6 +294,8 @@ class TranslationsDe extends Translations {
   final cancel = 'Abbrechen';
   final delete = 'Löschen';
   final ok = 'OK';
+  final back = 'Zurück';
+  final next = 'Weiter';
   final turnOn = 'Einschalten';
   final logOut = 'Abmelden';
   final noConnection = 'Keine Verbindung zum Server';
@@ -297,6 +310,9 @@ class TranslationsDe extends Translations {
   final errorLogin = 'Fehler bei der Anmeldung';
   final errorRegister = 'Fehler bei der Registrierung';
   final errorDeletionFailed = 'Löschanfrage fehlgeschlagen';
+
+  // ---------- Auth ----------
+  final loggedOut = 'Abgemeldet';
 
   // ---------- Navigationsleiste ----------
   final navHome = 'Home';
@@ -419,6 +435,12 @@ class TranslationsDe extends Translations {
   final reflectionAhaMoment = 'Aha-Moment';
   final reflectionAhaMomentQuestion = 'Hattest du in dieser Sitzung einen Eureka/Aha-Moment?';
   final reflectionAhaMomentDescription = 'Beschreibe deinen Eureuka/Aha-Moment';
+
+  // ---------- Sitzung bearbeiten ----------
+  final editSession = 'Sitzung bearbeiten';
+  final editMoodTitle = 'Stimmung';
+  final noActivitiesToEdit =
+      'Für diese Sitzung wurde keine Aktivität erfasst, daher gibt es nichts zu bearbeiten.';
   final yes = 'Ja';
   final no = 'Nein';
   final activityPrepareLecture = 'Vorlesung vorbereiten';
@@ -614,6 +636,8 @@ class TranslationsEn extends Translations {
   final cancel = 'Cancel';
   final delete = 'Delete';
   final ok = 'OK';
+  final back = 'Back';
+  final next = 'Next';
   final turnOn = 'Turn on';
   final logOut = 'Log out';
   final noConnection = 'No connection to the server';
@@ -628,6 +652,9 @@ class TranslationsEn extends Translations {
   final errorLogin = 'Error while logging in';
   final errorRegister = 'Error while registering';
   final errorDeletionFailed = 'Deletion request failed';
+
+  // ---------- Auth ----------
+  final loggedOut = 'Logged out';
 
   // ---------- Bottom bar ----------
   final navHome = 'Home';
@@ -745,6 +772,12 @@ class TranslationsEn extends Translations {
   final reflectionAhaMoment = 'Aha moment';
   final reflectionAhaMomentQuestion = 'Did you have an Eureka/Aha moment during this session?';
   final reflectionAhaMomentDescription = 'Describe your Eureka/Aha moment';
+
+  // ---------- Edit session ----------
+  final editSession = 'Edit session';
+  final editMoodTitle = 'Mood';
+  final noActivitiesToEdit =
+      'No activities were recorded for this session, so there is nothing to edit.';
   final yes = 'Yes';
   final no = 'No';
   final activityPrepareLecture = 'Prepare a lecture';

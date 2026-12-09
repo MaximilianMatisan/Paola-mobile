@@ -10,6 +10,7 @@ import 'package:paola_mobile/core/l10n/translations.dart';
 import 'package:paola_mobile/core/navigation/main_environment.dart';
 import 'package:paola_mobile/core/network/paola_api.dart';
 import 'package:paola_mobile/core/style/theme.dart';
+import 'package:paola_mobile/features/auth/presentation/login_page.dart';
 import 'package:paola_mobile/features/courses/data/course_repository.dart';
 import 'package:paola_mobile/features/timer/util/hide_time.dart';
 import 'package:paola_mobile/core/util/notifications.dart';
@@ -66,9 +67,26 @@ class MyApp extends StatelessWidget {
         supportedLocales: [for (final l in Language.values) Locale(l.name)],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         builder: (context, child) => LanguageScope(child: child!),
-        // Works on the local data; the web app is set up in the settings.
-        home: const MainEnvironment(),
+        // Show login screen first, then main app after authentication
+        home: const AuthWrapper(),
       ),
+    );
+  }
+}
+
+/// Wrapper that checks if user is authenticated and shows appropriate screen.
+class AuthWrapper extends StatelessWidget {
+  const AuthWrapper({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final api = PaolaApi.instance;
+    // If logged in, show main app; otherwise show login
+    return ValueListenableBuilder<bool>(
+      valueListenable: api.loggedInNotifier,
+      builder: (context, isLoggedIn, _) {
+        return isLoggedIn ? const MainEnvironment() : const LoginPage();
+      },
     );
   }
 }

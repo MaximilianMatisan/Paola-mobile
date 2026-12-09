@@ -9,7 +9,9 @@ import 'login_header.dart';
 
 /// Limits from /api/auth/register of the paola web app
 class RegisterForm extends StatefulWidget {
-  const RegisterForm({super.key});
+  final bool isInitialLogin;
+
+  const RegisterForm({super.key, this.isInitialLogin = false});
 
   @override
   State<StatefulWidget> createState() => _RegisterFormState();
@@ -56,7 +58,7 @@ class _RegisterFormState extends State<RegisterForm> {
         code: _codeController.text,
       );
       if (!mounted) return;
-      // Back to the login, which closes as well.
+      // AuthWrapper handles navigation via loggedInNotifier - just pop
       Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) return;

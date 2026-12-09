@@ -8,17 +8,22 @@ class LoginPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Opened from the settings to connect the web app; pops with true once
-    // logged in.
+    // Check if this is the initial login screen (first route in navigator)
+    // or opened from settings (pushed route). AuthWrapper uses isFirst to
+    // distinguish between initial app login and settings-initiated login.
+    final isInitialLogin = ModalRoute.of(context)?.isFirst ?? false;
+    
     return Scaffold(
-      appBar: AppBar(backgroundColor: context.colors.background),
+      appBar: isInitialLogin
+          ? null
+          : AppBar(backgroundColor: context.colors.background),
       backgroundColor: context.colors.background,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(
             horizontal: AuthLayout.pagePadding,
           ),
-          child: LoginForm(),
+          child: LoginForm(isInitialLogin: isInitialLogin),
         ),
       ),
     );

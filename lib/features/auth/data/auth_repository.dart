@@ -12,7 +12,7 @@ class AuthRepository {
     required String username,
     required String password,
   }) async {
-    final response = await _authenticate(
+    await _authenticate(
       () => _authApi.login(username: username, password: password),
       failed: AppLanguage.t.errorLogin,
     );

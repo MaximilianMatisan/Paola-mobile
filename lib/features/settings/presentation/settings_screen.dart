@@ -200,6 +200,9 @@ class _SettingsScreenState extends State<SettingsScreen>
       }
       await _api.logout();
       await LocalDatabase.instance.clearSessions();
+      if (!mounted) return;
+      // AuthWrapper handles navigation via loggedInNotifier
+      _showMessage((t) => t.loggedOut);
     } finally {
       if (mounted) setState(() => _disconnecting = false);
     }

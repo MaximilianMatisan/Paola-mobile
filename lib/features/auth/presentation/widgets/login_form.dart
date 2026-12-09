@@ -11,7 +11,9 @@ import 'login_header.dart';
 import 'server_button.dart';
 
 class LoginForm extends StatefulWidget {
-  const LoginForm({super.key});
+  final bool isInitialLogin;
+
+  const LoginForm({super.key, this.isInitialLogin = false});
 
   @override
   State<StatefulWidget> createState() => _LoginFormState();
@@ -49,8 +51,10 @@ class _LoginFormState extends State<LoginForm> {
         password: _passwordController.text,
       );
       if (!mounted) return;
-      // Back to the settings, which opened the login.
-      Navigator.pop(context, true);
+      // AuthWrapper switches to MainEnvironment via loggedInNotifier. Only
+      // pop when settings pushed this page and awaits the result; popping the
+      // initial (only) route would leave an empty navigator.
+      if (!widget.isInitialLogin) Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -63,8 +67,15 @@ class _LoginFormState extends State<LoginForm> {
   Future<void> _register() async {
     final registered = await Navigator.of(
       context,
-    ).push<bool>(MaterialPageRoute(builder: (_) => const RegisterPage()));
-    if (registered == true && mounted) Navigator.pop(context, true);
+    ).push<bool>(MaterialPageRoute(
+      builder: (_) => const RegisterPage(),
+      settings: RouteSettings(arguments: widget.isInitialLogin),
+    ));
+    // The settings-initiated flow expects true back; the initial flow is
+    // handled by AuthWrapper, so popping here would empty the navigator.
+    if (registered == true && mounted && !widget.isInitialLogin) {
+      Navigator.pop(context, true);
+    }
   }
 
   @override
