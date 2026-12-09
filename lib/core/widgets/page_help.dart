@@ -1,9 +1,19 @@
-// Small help "readme" for the current page: a question mark button at the
-// bottom right that opens a short explanation with the main points of the
-// page. Same idea as components/page-help.tsx of the paola web app.
+// Small help "readme" for the current page: a question mark button that opens
+// a short explanation with the main points of the page. Same idea as
+// components/page-help.tsx of the paola web app.
 //
-// Each screen passes it as `floatingActionButton` of its Scaffold, with the
-// texts from translations.dart (helpXTitle / helpXIntro / helpXBullets).
+// NOTE: PageHelpButton is now deprecated. Help functionality has been moved
+// to ScreenTitle in paola_theme.dart. This file is kept for potential future
+// use or as a reference for alternative help button implementations.
+//
+// Previously, each screen passed it as `floatingActionButton` of its Scaffold,
+// with the texts from translations.dart (helpXTitle / helpXIntro / helpXBullets).
+// Now, help is shown via the header using ScreenTitle's help parameter.
+
+// Circular dependency note: This file imports paola_theme.dart for PageHelpContent,
+// while paola_theme.dart imports app_language.dart. This is safe because the
+// dependency chain is: page_help.dart -> paola_theme.dart -> app_language.dart
+// with no back-references.
 
 import 'dart:math' as math;
 
@@ -11,18 +21,10 @@ import 'package:flutter/material.dart';
 import 'package:paola_mobile/core/l10n/app_language.dart';
 import 'package:paola_mobile/core/style/paola_theme.dart';
 
-class PageHelpContent {
-  final String title;
-  final String intro;
-  final List<String> bullets;
-
-  const PageHelpContent({
-    required this.title,
-    required this.intro,
-    required this.bullets,
-  });
-}
-
+@Deprecated(
+  'Use ScreenTitle with help parameter instead. This widget is kept for '
+  'potential future use but is no longer used in the app.',
+)
 class PageHelpButton extends StatefulWidget {
   final PageHelpContent help;
 

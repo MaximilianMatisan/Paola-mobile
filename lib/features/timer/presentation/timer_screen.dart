@@ -20,7 +20,6 @@ import 'package:paola_mobile/features/timer/services/movement_sensor.dart';
 import 'package:paola_mobile/core/style/paola_theme.dart';
 import 'package:paola_mobile/features/timer/util/timer_notification.dart';
 import 'package:paola_mobile/core/widgets/delete_confirmation.dart';
-import 'package:paola_mobile/core/widgets/page_help.dart';
 import 'package:paola_mobile/features/timer/models/mood.dart';
 import 'package:paola_mobile/features/timer/models/timer_mode.dart';
 import 'package:paola_mobile/features/timer/presentation/reflection_dialog.dart';
@@ -551,7 +550,6 @@ class TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
 
     return Scaffold(
       backgroundColor: context.colors.background,
-      floatingActionButton: PageHelpButton(help: _help(context.t)),
       body: SafeArea(
         child: RefreshIndicator(
           color: context.colors.primary,
@@ -564,10 +562,10 @@ class TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
               24,
               24,
               24,
-              PageHelpButton.bottomSpace,
+              24,
             ),
             children: [
-              ScreenTitle(context.t.timerTitle),
+              ScreenTitle(context.t.timerTitle, help: _help(context.t)),
               const SizedBox(height: 24),
               _ModeToggle(
                 mode: _mode,

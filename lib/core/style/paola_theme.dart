@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:paola_mobile/core/l10n/app_language.dart';
 
 // 1. PaolaPalette: the raw colour values, named by hue and shade (50 = lightest … 950 = darkest)
 // 2. PaolaColors: what each colour is for, once for light and once for dark
 //    mode. Read them with `context.colors`.
+// 3. PageHelpContent: content model for help dialogs shown via ScreenTitle.
+// 4. ScreenTitle: left-aligned screen title with optional back chevron and help button.
+// 5. _HelpButton: help button that shows a dialog with help content.
 
 /// Raw colour values. Only referenced by [PaolaColors].
 abstract final class PaolaPalette {
@@ -377,12 +381,27 @@ class PaolaButton extends StatelessWidget {
   }
 }
 
-/// Left-aligned screen title, optionally with a back chevron.
+/// Content model for help dialogs shown via [ScreenTitle].
+/// This lives in the theme file to keep help-related UI components together.
+class PageHelpContent {
+  final String title;
+  final String intro;
+  final List<String> bullets;
+
+  const PageHelpContent({
+    required this.title,
+    required this.intro,
+    required this.bullets,
+  });
+}
+
+/// Left-aligned screen title, optionally with a back chevron and a help button.
 class ScreenTitle extends StatelessWidget {
   final String text;
   final VoidCallback? onBack;
+  final PageHelpContent? help;
 
-  const ScreenTitle(this.text, {super.key, this.onBack});
+  const ScreenTitle(this.text, {super.key, this.onBack, this.help});
 
   @override
   Widget build(BuildContext context) {
@@ -401,15 +420,129 @@ class ScreenTitle extends StatelessWidget {
               ),
             ),
           ),
-        Text(
-          text,
-          style: TextStyle(
-            fontSize: 26,
-            fontWeight: FontWeight.w600,
-            color: context.colors.textPrimary,
+        Expanded(
+          child: Text(
+            text,
+            style: TextStyle(
+              fontSize: 26,
+              fontWeight: FontWeight.w600,
+              color: context.colors.textPrimary,
+            ),
           ),
         ),
+        if (help != null)
+          Padding(
+            padding: const EdgeInsets.only(left: 8),
+            child: _HelpButton(help: help!),
+          ),
       ],
+    );
+  }
+}
+
+/// Help button that shows a dialog with help content when pressed.
+class _HelpButton extends StatelessWidget {
+  final PageHelpContent help;
+
+  const _HelpButton({required this.help});
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      padding: EdgeInsets.zero,
+      icon: Icon(
+        Icons.help_outline,
+        size: 24,
+        color: context.colors.textSecondary,
+      ),
+      tooltip: context.t.helpButtonTooltip,
+      onPressed: () => _showHelpDialog(context),
+    );
+  }
+
+  void _showHelpDialog(BuildContext context) {
+    final colors = context.colors;
+    final bodyStyle = TextStyle(
+      fontSize: 14,
+      height: 1.35,
+      color: colors.textPrimary,
+    );
+
+    showDialog(
+      context: context,
+      builder: (context) => Dialog(
+        insetPadding: const EdgeInsets.all(24),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minWidth: 280,
+            maxWidth: MediaQuery.sizeOf(context).width * 0.9,
+            maxHeight: MediaQuery.sizeOf(context).height * 0.8,
+          ),
+          child: SingleChildScrollView(
+            child: Material(
+              color: colors.surface,
+              elevation: 8,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(PaolaRadius.card),
+                side: BorderSide(color: colors.line),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            help.title,
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w600,
+                              color: colors.textPrimary,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: () => Navigator.of(context).pop(),
+                          tooltip: context.t.helpClose,
+                          icon: Icon(
+                            Icons.close,
+                            size: 20,
+                            color: colors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      help.intro,
+                      style: TextStyle(
+                        fontSize: 14,
+                        height: 1.35,
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    for (final bullet in help.bullets)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('•  ', style: bodyStyle),
+                            Expanded(child: Text(bullet, style: bodyStyle)),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

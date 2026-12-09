@@ -7,7 +7,6 @@ import 'package:flutter/material.dart';
 import 'package:paola_mobile/core/data/local_database.dart';
 import 'package:paola_mobile/core/l10n/app_language.dart';
 import 'package:paola_mobile/core/style/paola_theme.dart';
-import 'package:paola_mobile/core/widgets/page_help.dart';
 import 'package:paola_mobile/features/courses/data/course_repository.dart';
 import 'package:paola_mobile/features/study_history/presentation/widgets/session_list.dart';
 import 'package:paola_mobile/features/study_history/presentation/widgets/week_overview.dart';
@@ -76,13 +75,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: context.colors.background,
-      floatingActionButton: PageHelpButton(
-        help: PageHelpContent(
-          title: context.t.helpHistoryTitle,
-          intro: context.t.helpHistoryIntro,
-          bullets: context.t.helpHistoryBullets,
-        ),
-      ),
       body: SafeArea(
         child: RefreshIndicator(
           color: context.colors.primary,
@@ -92,10 +84,18 @@ class _HistoryScreenState extends State<HistoryScreen> {
               24,
               24,
               24,
-              PageHelpButton.bottomSpace,
+              24,
             ),
             children: [
-              ScreenTitle(context.t.history, onBack: widget.onBack),
+              ScreenTitle(
+                context.t.history,
+                onBack: widget.onBack,
+                help: PageHelpContent(
+                  title: context.t.helpHistoryTitle,
+                  intro: context.t.helpHistoryIntro,
+                  bullets: context.t.helpHistoryBullets,
+                ),
+              ),
               const SizedBox(height: 20),
               WeekOverview(sessions: _sessions),
               const SizedBox(height: 16),

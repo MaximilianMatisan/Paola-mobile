@@ -16,7 +16,6 @@ import 'package:paola_mobile/core/util/constants.dart';
 import 'package:paola_mobile/features/timer/util/hide_time.dart';
 import 'package:paola_mobile/features/timer/util/timer_notification.dart';
 import 'package:paola_mobile/core/widgets/delete_confirmation.dart';
-import 'package:paola_mobile/core/widgets/page_help.dart';
 import 'package:paola_mobile/features/auth/presentation/login_page.dart';
 import 'package:paola_mobile/core/data/local_database.dart';
 import 'package:paola_mobile/features/courses/data/course_repository.dart';
@@ -245,23 +244,23 @@ class _SettingsScreenState extends State<SettingsScreen>
 
     return Scaffold(
       backgroundColor: context.colors.background,
-      floatingActionButton: PageHelpButton(
-        help: PageHelpContent(
-          title: t.helpSettingsTitle,
-          intro: t.helpSettingsIntro,
-          bullets: t.helpSettingsBullets,
-        ),
-      ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(
             24,
             24,
             24,
-            PageHelpButton.bottomSpace,
+            24,
           ),
           children: [
-            ScreenTitle(t.settingsTitle),
+            ScreenTitle(
+              t.settingsTitle,
+              help: PageHelpContent(
+                title: t.helpSettingsTitle,
+                intro: t.helpSettingsIntro,
+                bullets: t.helpSettingsBullets,
+              ),
+            ),
             _Group(
               label: t.appearance,
               children: [
