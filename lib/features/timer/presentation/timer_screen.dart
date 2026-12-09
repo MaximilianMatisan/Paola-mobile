@@ -558,12 +558,7 @@ class TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
             await _yesterday.catchError((_) => Duration.zero);
           },
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(
-              24,
-              24,
-              24,
-              24,
-            ),
+            padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
             children: [
               ScreenTitle(context.t.timerTitle, help: _help(context.t)),
               const SizedBox(height: 24),

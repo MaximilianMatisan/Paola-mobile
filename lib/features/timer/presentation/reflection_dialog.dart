@@ -15,6 +15,7 @@ import 'package:paola_mobile/features/courses/models/course.dart';
 import 'package:paola_mobile/features/timer/models/mood.dart';
 import 'package:paola_mobile/features/timer/models/study_activity.dart';
 import 'package:paola_mobile/features/timer/presentation/time_split_pie.dart';
+import 'package:paola_mobile/features/timer/util/pie_chart_utils.dart';
 
 enum ReflectionAction {
   /// Saved with [ReflectionResult.reflection].
@@ -134,6 +135,7 @@ class _ReflectionDialogState extends State<_ReflectionDialog> {
     if (_selected.length > 1) count++;
     return count;
   }
+
   bool get _lastStep => _step == _stepCount - 1;
 
   void _adjustStepAfterAhaAnswerChange() {
@@ -180,26 +182,29 @@ class _ReflectionDialogState extends State<_ReflectionDialog> {
     return step;
   }
 
-  /// Moves the pie edge between section [edge] - 1 and [edge] (cyclic) so
-  /// the section before it lasts [prevSeconds], taking the difference from
-  /// the section after it. Every other section stays as it is.
-  void _moveEdge(int edge, int prevSeconds) {
-    final activities = _activities;
-    final n = activities.length;
-    final prev = activities[(edge - 1 + n) % n], next = activities[edge];
-    final old = _seconds[prev]!;
-    final pair = old + _seconds[next]!;
-    final min = _snap;
-    if (min == 0 || pair < 2 * min) return;
-    final value = prevSeconds.clamp(min, pair - min);
-    if (value == old) return;
+  /// Moves the pie edge between section [edge] - 1 and [edge] (cyclic) by
+  /// [delta] seconds, clockwise positive, and returns how far it moved.
+  /// Sections that reach the minimum are pushed along, so the next one in
+  /// that direction shrinks instead.
+  int _moveEdge(int edge, int delta) {
+    final result = computeMoveEdge(
+      activities: _activities,
+      seconds: _seconds,
+      snap: _snap,
+      edge: edge,
+      delta: delta,
+    );
+    if (!result.moved) return 0;
+
     HapticFeedback.selectionClick();
     setState(() {
-      _seconds[prev] = value;
-      _seconds[next] = pair - value;
+      for (final MapEntry(:key, :value) in result.changes.entries) {
+        _seconds[key] = _seconds[key]! + value;
+      }
       // The first edge is where the pie starts.
-      if (edge == 0) _pieOffset = (_pieOffset + value - old) % widget.total;
+      _pieOffset = (_pieOffset + result.pieOffsetChange) % widget.total;
     });
+    return result.applied;
   }
 
   List<ActivityReflection> get _reflection => [
@@ -279,7 +284,9 @@ class _ReflectionDialogState extends State<_ReflectionDialog> {
                   Expanded(
                     child: PaolaButton(
                       label: _lastStep ? t.reflectionSave : t.reflectionNext,
-                      onPressed: _selected.isEmpty || (_step == 1 && _ahaMomentAnswer == null)
+                      onPressed:
+                          _selected.isEmpty ||
+                              (_step == 1 && _ahaMomentAnswer == null)
                           ? null
                           : _lastStep
                           ? () => _close(ReflectionAction.save)
@@ -507,16 +514,12 @@ class _ReflectionDialogState extends State<_ReflectionDialog> {
             value: _durationText(_seconds[a]!),
             onIncrease: snap == 0
                 ? null
-                : () => _moveEdge(
-                    (i + 1) % activities.length,
-                    _seconds[a]! + snap,
-                  ),
-            onDecrease: snap == 0
+                : () => _moveEdge((i + 1) % activities.length, snap),
+            // At the minimum the edge would push this row along and shrink
+            // the one before it instead.
+            onDecrease: snap == 0 || _seconds[a]! <= snap
                 ? null
-                : () => _moveEdge(
-                    (i + 1) % activities.length,
-                    _seconds[a]! - snap,
-                  ),
+                : () => _moveEdge((i + 1) % activities.length, -snap),
             excludeSemantics: true,
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 6),

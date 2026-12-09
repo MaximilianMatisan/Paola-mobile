@@ -23,7 +23,10 @@ void main() {
                     colors: const [Colors.green, Colors.blue],
                     offset: 0,
                     snap: 60,
-                    onMoveEdge: (e, s) => moves.add((e, s)),
+                    onMoveEdge: (e, d) {
+                      moves.add((e, d));
+                      return d;
+                    },
                   ),
                 ),
                 const SizedBox(height: 2000),
@@ -52,7 +55,7 @@ void main() {
     }
     await g.up();
 
-    expect(moves.last, (1, 900));
+    expect(moves.fold(0, (sum, m) => sum + m.$2), 300);
     expect(moves.every((m) => m.$1 == 1 && m.$2 % 60 == 0), isTrue);
     expect(scroll.offset, 0);
   });

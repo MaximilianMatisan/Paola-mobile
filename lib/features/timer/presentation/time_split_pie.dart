@@ -1,6 +1,6 @@
 // Pie chart for splitting a session's time between activities. Every edge
-// between two sections has a handle on the rim; dragging it only moves time
-// between the two sections next to it, so the total never changes.
+// between two sections has a handle on the rim; dragging it moves time
+// between the sections, so the total never changes.
 
 import 'dart:math';
 
@@ -20,9 +20,9 @@ class TimeSplitPie extends StatefulWidget {
   final int snap;
 
   /// Asks to move edge [edge] (between section edge - 1 and section edge,
-  /// cyclic) so that the section before it lasts [prevSeconds]. The owner
-  /// clamps the value and takes the difference from the section after it.
-  final void Function(int edge, int prevSeconds) onMoveEdge;
+  /// cyclic) by [delta] seconds, clockwise positive. Returns how far the
+  /// owner actually moved it, which is less when it hit a limit.
+  final int Function(int edge, int delta) onMoveEdge;
 
   const TimeSplitPie({
     super.key,
@@ -49,6 +49,9 @@ class _TimeSplitPieState extends State<TimeSplitPie> {
   List<int> _candidates = const [];
   int? _edge;
   int _startPrev = 0;
+
+  /// How far the grabbed edge has moved since it was grabbed, in seconds.
+  int _applied = 0;
   double _lastAngle = 0;
 
   /// How far the finger went around the centre since touching down, in
@@ -101,6 +104,7 @@ class _TimeSplitPieState extends State<TimeSplitPie> {
   void _grab(int edge) {
     _edge = edge;
     _startPrev = _prev(edge);
+    _applied = 0;
   }
 
   void _move(Offset p) {
@@ -128,7 +132,9 @@ class _TimeSplitPieState extends State<TimeSplitPie> {
       );
     }
     final snap = widget.snap;
-    widget.onMoveEdge(_edge!, ((_startPrev + _moved) / snap).round() * snap);
+    final target = ((_startPrev + _moved) / snap).round() * snap - _startPrev;
+    final change = target - _applied;
+    if (change != 0) _applied += widget.onMoveEdge(_edge!, change);
   }
 
   void _up() => setState(() {
