@@ -55,5 +55,5 @@
 
 ---
 ## 30.11.
-* [ ] runterziehen auf dem history tab synced die app
+* [x] runterziehen auf dem history tab synced die app
 * [x] Bugfix: history verlinkung auf timer screen zeigt falsche werte

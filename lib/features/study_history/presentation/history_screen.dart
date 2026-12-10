@@ -9,6 +9,7 @@ import 'package:paola_mobile/core/l10n/app_language.dart';
 import 'package:paola_mobile/core/style/paola_theme.dart';
 import 'package:paola_mobile/features/courses/data/course_repository.dart';
 import 'package:paola_mobile/features/study_history/presentation/widgets/session_list.dart';
+import 'package:paola_mobile/features/study_history/presentation/widgets/sync_data_button.dart';
 import 'package:paola_mobile/features/study_history/presentation/widgets/week_overview.dart';
 import 'package:paola_mobile/features/timer/models/focus_session.dart';
 
@@ -48,7 +49,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
   }
 
   Future<void> _refresh() async {
-    await Future.wait([_loadSessions(), CourseRepository.instance.refresh()]);
+    await Future.wait([_loadSessions(), syncSessions(context)]);
   }
 
   Future<void> _loadSessions() async {
@@ -80,12 +81,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           color: context.colors.primary,
           onRefresh: _refresh,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(
-              24,
-              24,
-              24,
-              24,
-            ),
+            padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
             children: [
               ScreenTitle(
                 context.t.history,
