@@ -13,6 +13,7 @@ import 'package:paola_mobile/core/network/paola_api.dart';
 import 'package:paola_mobile/core/style/paola_theme.dart';
 import 'package:paola_mobile/core/style/theme.dart';
 import 'package:paola_mobile/core/util/constants.dart';
+import 'package:paola_mobile/core/util/contact_mail.dart';
 import 'package:paola_mobile/features/timer/util/hide_time.dart';
 import 'package:paola_mobile/features/timer/util/timer_notification.dart';
 import 'package:paola_mobile/core/widgets/delete_confirmation.dart';
@@ -21,7 +22,6 @@ import 'package:paola_mobile/core/data/local_database.dart';
 import 'package:paola_mobile/features/courses/data/course_repository.dart';
 import 'package:paola_mobile/features/courses/models/course.dart';
 import 'package:paola_mobile/features/study_history/data/session_sync.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -224,17 +224,6 @@ class _SettingsScreenState extends State<SettingsScreen>
     } finally {
       if (mounted) setState(() => _requestingDeletion = false);
     }
-  }
-
-  /// Opens an empty mail to [email] in the phone's mail app.
-  Future<void> _contact(String email) async {
-    var opened = false;
-    try {
-      opened = await launchUrl(Uri(scheme: 'mailto', path: email));
-    } catch (_) {
-      // No mail app that could take it; reported below.
-    }
-    if (!opened) _showMessage((t) => t.contactNoMailApp(email));
   }
 
   @override
@@ -463,7 +452,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                       PaolaButton(
                         label: t.contactWrite,
                         style: PaolaButtonStyle.secondary,
-                        onPressed: () => _contact(email),
+                        onPressed: () => openContactMail(context, email),
                       ),
                     ],
                   ),

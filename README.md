@@ -36,10 +36,10 @@ flutter run
 ```
 
 
-| Variable        | Bedeutung                                                                                                                                                                     |
-|-----------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `API_URL`       | Server der Paola-Web-App, ohne den Pfad `/paola`.  |
-| `CONTACT_EMAIL` | Empfänger des Kontakt-Buttons. Bleibt sie leer, wird der Button ausgeblendet.                                                                                                 |
+| Variable        | Bedeutung                                                                                                |
+|-----------------|----------------------------------------------------------------------------------------------------------|
+| `API_URL`       | Server der Paola-Web-App, ohne den Pfad `/paola`.                                                        |
+| `CONTACT_EMAIL` | Empfänger für Kontakt- und Passwortanfragen. Bleibt die Adresse leer, werden beide Buttons ausgeblendet. |
 
 ### Tests
 

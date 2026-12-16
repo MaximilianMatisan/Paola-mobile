@@ -4,8 +4,8 @@ const appGroupId = 'group.maxi.test.interactivenotification.a';
 
 const double defaultIconPixelSize = 25.0;
 
-/// Receives the mails written via the contact button. It is CONTACT_EMAIL in .env
-/// Null if it isn't set; the contact button is hidden then.
+/// Contact and password reset requests go to CONTACT_EMAIL in .env.
+/// Both buttons are hidden when the address is missing.
 String? get contactEmail {
   final email = dotenv.maybeGet('CONTACT_EMAIL')?.trim();
   return email == null || email.isEmpty ? null : email;

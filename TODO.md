@@ -24,7 +24,6 @@
 * [x] pomodoro weiterlaufen lassen wenn seite verlassen mit warnung
 * [ ] max mean min picked up times
 * [x] option um zeit nicht sehen zu müssen -> gamifikation, irgendwas anderes z.B. drei punkte
-  * [ ] serverseitig persistieren wenn gitlab wieder geht
   * [x] richtige darstellung in live activity notification
 * [x] irgendwann erinnern wenn timer nicht angehalten -> nach 4h
 
@@ -49,11 +48,6 @@
 
 ---
 ## 30.11.
-* [ ] runterziehen auf dem history tab synced die app
-* [ ] Bugfix: history verlinkung auf timer screen zeigt richtige werte
-* [ ] Designvorschläge für neue analyse tab stats bzgl mobile nutzung in der webapp an abdullah
-
----
-## 30.11.
 * [x] runterziehen auf dem history tab synced die app
-* [x] Bugfix: history verlinkung auf timer screen zeigt falsche werte
+* [x] Bugfix: history verlinkung auf timer screen zeigt richtige werte
+* [ ] Designvorschläge für neue analyse tab stats bzgl mobile nutzung in der webapp an abdullah

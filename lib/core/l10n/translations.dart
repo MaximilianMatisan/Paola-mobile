@@ -65,6 +65,7 @@ abstract class Translations {
   String get loginUsername;
   String get loginPassword;
   String get loginForgotPassword;
+  String get forgotPasswordMailBody;
   String get loginEnterUsername;
   String get loginEnterPassword;
   String get loginButton;
@@ -323,6 +324,12 @@ class TranslationsDe extends Translations {
   final loginUsername = 'Benutzername';
   final loginPassword = 'Passwort';
   final loginForgotPassword = 'Passwort vergessen';
+  final forgotPasswordMailBody =
+      'Hallo,\n\n'
+      'ich habe mein Passwort für Paola vergessen. '
+      'Könnt ihr es bitte zurücksetzen?\n'
+      'Mein Benutzername ist [Benutzername].\n\n'
+      'Vielen Dank!';
   final loginEnterUsername = 'Bitte gib deinen Benutzernamen ein';
   final loginEnterPassword = 'Bitte gib dein Passwort ein';
   final loginButton = 'Anmelden';
@@ -664,6 +671,11 @@ class TranslationsEn extends Translations {
   final loginUsername = 'Username';
   final loginPassword = 'Password';
   final loginForgotPassword = 'Forgot password';
+  final forgotPasswordMailBody =
+      'Hi,\n\n'
+      'I forgot my Paola password. Could you please reset it?\n'
+      'My username is [username].\n\n'
+      'Thank you!';
   final loginEnterUsername = 'Please enter your username';
   final loginEnterPassword = 'Please enter your password';
   final loginButton = 'Log in';

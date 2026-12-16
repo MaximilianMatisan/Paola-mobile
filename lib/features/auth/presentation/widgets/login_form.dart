@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:paola_mobile/core/l10n/app_language.dart';
 import 'package:paola_mobile/core/style/paola_theme.dart';
+import 'package:paola_mobile/core/util/constants.dart';
+import 'package:paola_mobile/core/util/contact_mail.dart';
 import 'package:paola_mobile/features/auth/data/auth_repository.dart';
 
 import 'package:paola_mobile/features/auth/presentation/register_page.dart';
@@ -115,19 +117,23 @@ class _LoginFormState extends State<LoginForm> {
                   Row(
                     children: [
                       Expanded(child: Text(t.loginPassword, style: label)),
-                      GestureDetector(
-                        onTap: () {
-                          //TODO mail
-                        },
-                        child: Text(
-                          t.loginForgotPassword,
-                          style: TextStyle(
-                            fontSize: AuthLayout.smallFontSize,
-                            fontWeight: FontWeight.w500,
-                            color: context.colors.primary,
+                      if (contactEmail case final email?)
+                        GestureDetector(
+                          onTap: () => openContactMail(
+                            context,
+                            email,
+                            subject: 'Paola – ${t.loginForgotPassword}',
+                            body: t.forgotPasswordMailBody,
+                          ),
+                          child: Text(
+                            t.loginForgotPassword,
+                            style: TextStyle(
+                              fontSize: AuthLayout.smallFontSize,
+                              fontWeight: FontWeight.w500,
+                              color: context.colors.primary,
+                            ),
                           ),
                         ),
-                      ),
                     ],
                   ),
                   const SizedBox(height: AuthLayout.labelGap),
