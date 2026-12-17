@@ -16,7 +16,11 @@ import ActivityKit
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
-      
+
+      if let sensorRegistrar = engineBridge.pluginRegistry.registrar(forPlugin: "SensorRecorder") {
+          SensorRecorderChannel.register(with: sensorRegistrar.messenger())
+      }
+
       guard let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "TimerState")
       else { return }
       

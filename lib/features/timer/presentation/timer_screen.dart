@@ -18,6 +18,7 @@ import 'package:paola_mobile/features/study_history/data/session_sync.dart';
 import 'package:paola_mobile/features/study_history/presentation/widgets/session_list.dart';
 import 'package:paola_mobile/features/timer/models/focus_session.dart';
 import 'package:paola_mobile/features/timer/services/movement_sensor.dart';
+import 'package:paola_mobile/features/timer/services/sensor_recorder.dart';
 import 'package:paola_mobile/core/style/paola_theme.dart';
 import 'package:paola_mobile/features/timer/util/timer_notification.dart';
 import 'package:paola_mobile/core/widgets/delete_confirmation.dart';
@@ -263,6 +264,7 @@ class TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
     if (!_onBreak) {
       _sessionStart ??= _runStart;
       _sensor.start();
+      SensorRecorder.start();
     }
     _ticker?.cancel();
     _ticker = Timer.periodic(const Duration(milliseconds: 250), (_) => _tick());
@@ -347,19 +349,22 @@ class TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
   }
 
   /// Saves [session] with what the reflection popup returned: the
-  /// reflection only if it was answered, the course if one was picked. Then
-  /// syncs it with the web app in the background.
+  /// reflection only if it was answered, the course if one was picked. On
+  /// iOS the pick-ups from the system recording are added first (time in the
+  /// background). Then syncs it with the web app in the background.
   void _save(FocusSession session, ReflectionResult result) {
     final answered = result.action == ReflectionAction.save;
-    LocalDatabase.instance
-        .saveSession(
-          session
-              .withReflection(
-                answered ? result.reflection : null,
-                hadAhaMoment: result.hadAhaMoment,
-                ahaMomentDescription: result.ahaMomentDescription,
-              )
-              .inCourse(result.courseId),
+    SensorRecorder.refine(session)
+        .then(
+          (refined) => LocalDatabase.instance.saveSession(
+            refined
+                .withReflection(
+                  answered ? result.reflection : null,
+                  hadAhaMoment: result.hadAhaMoment,
+                  ahaMomentDescription: result.ahaMomentDescription,
+                )
+                .inCourse(result.courseId),
+          ),
         )
         .then((_) => SessionSync.instance.syncInBackground())
         .catchError((Object e) {

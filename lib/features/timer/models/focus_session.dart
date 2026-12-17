@@ -87,6 +87,17 @@ class FocusSession {
     );
   }
 
+  FocusSession withPeriods(List<FocusPeriod> periods) => FocusSession(
+    start: start,
+    mode: mode,
+    periods: periods,
+    clientSessionId: clientSessionId,
+    reflection: reflection,
+    hadAhaMoment: hadAhaMoment,
+    ahaMomentDescription: ahaMomentDescription,
+    courseId: courseId,
+  );
+
   FocusSession inCourse(int? courseId) => FocusSession(
     start: start,
     mode: mode,

@@ -14,7 +14,10 @@
 // cancels the pause.
 //
 // While monitoring, the running time is recorded as gapless periods
-// (still / picked up), which are saved as the session's timeline.
+// (still / picked up), which are saved as the session's timeline. On iOS the
+// stream stops while the app is in the background; the time there is filled
+// in afterwards from the system's recording (sensor_recorder.dart), which
+// uses the same rules ([isMotion], [pickUpTime], [motionGap], [settleTime]).
 
 import 'dart:async';
 import 'dart:io';
@@ -50,13 +53,13 @@ class MovementSensor extends ChangeNotifier {
   static const double _maxRotation = 0.15;
 
   /// Motion must last this long before it counts as picking the phone up.
-  static const _pickUpTime = Duration(seconds: 1);
+  static const pickUpTime = Duration(seconds: 1);
 
   /// Gaps in the motion shorter than this don't interrupt it.
-  static const _motionGap = Duration(milliseconds: 600);
+  static const motionGap = Duration(milliseconds: 600);
 
   /// The phone counts as put down again after this long without motion.
-  static const _settleTime = Duration(seconds: 2);
+  static const settleTime = Duration(seconds: 2);
 
   StreamSubscription<AccelerometerEvent>? _sub;
   StreamSubscription<GyroscopeEvent>? _gyroSub;
@@ -184,18 +187,24 @@ class MovementSensor extends ChangeNotifier {
     _rotation = 0;
 
     final now = DateTime.now();
-    if (motion >= _threshold ||
-        rotation >= _maxRotation ||
-        !_isFlat(e.x, e.y, e.z)) {
-      if (_lastMotion == null || now.difference(_lastMotion!) > _motionGap) {
+    if (isMotion(change: motion, rotation: rotation, x: e.x, y: e.y, z: e.z)) {
+      if (_lastMotion == null || now.difference(_lastMotion!) > motionGap) {
         _movingSince = now;
       }
       _lastMotion = now;
-      if (!pickedUp && now.difference(_movingSince!) >= _pickUpTime) {
+      if (!pickedUp && now.difference(_movingSince!) >= pickUpTime) {
         _startCountdown(_movingSince!);
       }
     }
   }
+
+  static bool isMotion({
+    required double change,
+    double rotation = 0,
+    required double x,
+    required double y,
+    required double z,
+  }) => change >= _threshold || rotation >= _maxRotation || !_isFlat(x, y, z);
 
   /// Whether gravity points (almost) straight through the screen, i.e. the
   /// phone lies flat on its back or face down.
@@ -211,7 +220,7 @@ class MovementSensor extends ChangeNotifier {
     _remaining = countdownSeconds + hiddenGraceSeconds;
     _countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       final lastMotion = _lastMotion!;
-      if (DateTime.now().difference(lastMotion) >= _settleTime) {
+      if (DateTime.now().difference(lastMotion) >= settleTime) {
         // Put down again in time: the pick-up ends with the last motion.
         _countdownTimer?.cancel();
         _closePeriod(lastMotion, pickedUp: true);
