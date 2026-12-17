@@ -16,7 +16,7 @@
 // came from the web timer. Once the web app has answered, the session is
 // removed here for good; ids the web app no longer has count as done.
 //
-// Upload: every session recorded here that the web app doesn't have yet goes
+// Upload: new and locally edited mobile sessions go
 // to /api/study_log/save with its course, if it has one. The web app stores
 // it without sheet and exercise and answers with the id of its study_log row,
 // which marks the session as uploaded. Its client_session_id makes uploading
@@ -98,8 +98,7 @@ class SessionSync {
       throw ApiException(message: AppLanguage.t.webAppSessionExpired);
     }
     final db = LocalDatabase.instance;
-    // Download first: it links sessions whose upload went through without
-    // the id arriving, so they aren't uploaded again.
+    // Recover missing server ids before retrying pending uploads.
     final downloaded = await _download(api, db);
     final deleted = await _deleteOnServer(api, db);
     final up = await _upload(api, db);

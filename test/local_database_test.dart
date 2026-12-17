@@ -70,6 +70,30 @@ void main() {
     expect(sessions.single.duration, const Duration(minutes: 30));
   });
 
+  test('editing a synced reflection queues the same session again', () async {
+    ActivityReflection rating(Mood mood) => ActivityReflection(
+      activity: StudyActivity.exercises,
+      rating: mood,
+      seconds: 1500,
+    );
+
+    final s = session(DateTime(2026, 11, 2, 10));
+    await db.saveSession(s.withReflection([rating(Mood.good)]));
+    final original = (await db.unsyncedSessions()).single;
+    final id = original.clientSessionId!;
+    await db.markSaved(id, 42);
+    expect(await db.unsyncedSessions(), isEmpty);
+
+    await db.saveSession(original.withReflection([rating(Mood.bad)]));
+    await db.addServerSessions([(serverId: 42, session: original)]);
+    final edited = (await db.unsyncedSessions()).single;
+    expect(edited.clientSessionId, id);
+    expect(edited.reflection!.single.rating, Mood.bad);
+
+    await db.markSaved(id, 42);
+    expect(await db.unsyncedSessions(), isEmpty);
+  });
+
   test('deleted sessions disappear', () async {
     final s = session(DateTime(2026, 11, 2, 10));
     await db.saveSession(s);

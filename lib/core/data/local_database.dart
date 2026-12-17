@@ -307,12 +307,11 @@ class LocalDatabase {
 
   // ---------- Sync with the web app (study_history/data/session_sync.dart) ----------
 
-  /// Sessions recorded here that the web app doesn't have yet, oldest first.
+  /// New or edited mobile sessions awaiting upload, oldest first.
   Future<List<FocusSession>> unsyncedSessions() async {
     final rows = await _open.query(
       _sessions,
-      where:
-          'server_id IS NULL AND deleted = 0 AND client_session_id IS NOT NULL',
+      where: 'pending = 1 AND deleted = 0 AND client_session_id IS NOT NULL',
       orderBy: 'session_start',
     );
     return rows.map(_fromRow).toList();
