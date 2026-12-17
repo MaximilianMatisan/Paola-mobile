@@ -60,20 +60,32 @@ class FocusSession {
     this.courseId,
   });
 
+  /// The session with [reflection], optionally carrying a new aha moment.
+  /// The description follows the answer:
+  ///
+  /// - [hadAhaMoment] omitted: the stored answer and description stay.
+  /// - `true`: [ahaMomentDescription] replaces the stored one; null clears
+  ///   it instead of keeping stale text.
+  /// - `false`: a stored description is cleared, not kept stale.
   FocusSession withReflection(
     List<ActivityReflection>? reflection, {
     bool? hadAhaMoment,
     String? ahaMomentDescription,
-  }) => FocusSession(
-    start: start,
-    mode: mode,
-    periods: periods,
-    clientSessionId: clientSessionId,
-    reflection: reflection,
-    hadAhaMoment: hadAhaMoment ?? this.hadAhaMoment,
-    ahaMomentDescription: ahaMomentDescription ?? this.ahaMomentDescription,
-    courseId: courseId,
-  );
+  }) {
+    final had = hadAhaMoment ?? this.hadAhaMoment;
+    return FocusSession(
+      start: start,
+      mode: mode,
+      periods: periods,
+      clientSessionId: clientSessionId,
+      reflection: reflection,
+      hadAhaMoment: had,
+      ahaMomentDescription: hadAhaMoment == null
+          ? this.ahaMomentDescription
+          : (had ? ahaMomentDescription : null),
+      courseId: courseId,
+    );
+  }
 
   FocusSession inCourse(int? courseId) => FocusSession(
     start: start,

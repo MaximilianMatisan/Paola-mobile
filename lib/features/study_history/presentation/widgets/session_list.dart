@@ -81,18 +81,24 @@ Future<bool> deleteSessionWithConfirmation(
   }
 }
 
-/// Opens the dialog to edit [s]'s reflection (mood ratings and time split);
-/// saves the new reflection if it was changed. [onDelete] is called from the
-/// dialog's delete button.
+/// Opens the dialog to edit [s]'s reflection (mood ratings, aha moment, and
+/// time split) and saves the new reflection and aha moment. [onDelete] is
+/// called from the dialog's delete button.
 Future<void> editSessionWithDialog(BuildContext context, FocusSession s) async {
-  final reflection = await showEditSessionDialog(
+  final result = await showEditSessionDialog(
     context,
     s,
     () => deleteSessionWithConfirmation(context, s),
   );
-  if (reflection == null || !context.mounted) return;
+  if (result == null || !context.mounted) return;
   try {
-    await LocalDatabase.instance.saveSession(s.withReflection(reflection));
+    await LocalDatabase.instance.saveSession(
+      s.withReflection(
+        result.reflection,
+        hadAhaMoment: result.hadAhaMoment,
+        ahaMomentDescription: result.ahaMomentDescription,
+      ),
+    );
   } catch (e) {
     if (!context.mounted) return;
     ScaffoldMessenger.of(

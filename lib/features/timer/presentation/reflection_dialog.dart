@@ -138,14 +138,6 @@ class _ReflectionDialogState extends State<_ReflectionDialog> {
 
   bool get _lastStep => _step == _stepCount - 1;
 
-  void _adjustStepAfterAhaAnswerChange() {
-    // If we changed the answer and the current step is now beyond the step count,
-    // adjust it to the last valid step
-    if (_step >= _stepCount) {
-      _step = _stepCount - 1;
-    }
-  }
-
   void _toggle(StudyActivity a) {
     setState(() {
       if (!_selected.remove(a)) {
@@ -216,15 +208,19 @@ class _ReflectionDialogState extends State<_ReflectionDialog> {
       ),
   ];
 
-  void _close(ReflectionAction action) => Navigator.of(context).pop(
-    ReflectionResult(
-      action,
-      action == ReflectionAction.save ? _reflection : null,
-      _ahaMomentAnswer == true,
-      _ahaMomentAnswer == true ? _ahaMomentDescription.text : null,
-      _courseId,
-    ),
-  );
+  void _close(ReflectionAction action) {
+    // A "yes" without typed text stores no description, not an empty one.
+    final text = _ahaMomentDescription.text.trim();
+    Navigator.of(context).pop(
+      ReflectionResult(
+        action,
+        action == ReflectionAction.save ? _reflection : null,
+        _ahaMomentAnswer == true,
+        _ahaMomentAnswer == true && text.isNotEmpty ? text : null,
+        _courseId,
+      ),
+    );
+  }
 
   Future<void> _discard() async {
     final confirmed = await confirmDelete(
@@ -458,10 +454,7 @@ class _ReflectionDialogState extends State<_ReflectionDialog> {
               style: _ahaMomentAnswer == true
                   ? PaolaButtonStyle.primary
                   : PaolaButtonStyle.secondary,
-              onPressed: () => setState(() {
-                _ahaMomentAnswer = true;
-                _adjustStepAfterAhaAnswerChange();
-              }),
+              onPressed: () => setState(() => _ahaMomentAnswer = true),
             ),
           ),
           const SizedBox(width: 12),
@@ -471,10 +464,7 @@ class _ReflectionDialogState extends State<_ReflectionDialog> {
               style: _ahaMomentAnswer == false
                   ? PaolaButtonStyle.primary
                   : PaolaButtonStyle.secondary,
-              onPressed: () => setState(() {
-                _ahaMomentAnswer = false;
-                _adjustStepAfterAhaAnswerChange();
-              }),
+              onPressed: () => setState(() => _ahaMomentAnswer = false),
             ),
           ),
         ],
@@ -512,6 +502,18 @@ class _ReflectionDialogState extends State<_ReflectionDialog> {
           Semantics(
             label: a.label(context.t),
             value: _durationText(_seconds[a]!),
+            // Required with a value and an increase action; without a snap
+            // the section cannot grow, so the value stays as it is.
+            increasedValue: _durationText(
+              snap == 0
+                  ? _seconds[a]!
+                  : (_seconds[a]! + snap).clamp(0, widget.total),
+            ),
+            decreasedValue: _durationText(
+              snap == 0
+                  ? _seconds[a]!
+                  : (_seconds[a]! - snap).clamp(0, widget.total),
+            ),
             onIncrease: snap == 0
                 ? null
                 : () => _moveEdge((i + 1) % activities.length, snap),

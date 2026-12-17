@@ -438,8 +438,9 @@ class TranslationsDe extends Translations {
   final reflectionNext = 'Weiter';
   final reflectionSave = 'Sichern';
   final reflectionAhaMoment = 'Aha-Moment';
-  final reflectionAhaMomentQuestion = 'Hattest du in dieser Sitzung einen Eureka/Aha-Moment?';
-  final reflectionAhaMomentDescription = 'Beschreibe deinen Eureuka/Aha-Moment';
+  final reflectionAhaMomentQuestion =
+      'Hattest du in dieser Sitzung einen Eureka/Aha-Moment?';
+  final reflectionAhaMomentDescription = 'Beschreibe deinen Eureka/Aha-Moment';
 
   // ---------- Sitzung bearbeiten ----------
   final editSession = 'Sitzung bearbeiten';
@@ -779,7 +780,8 @@ class TranslationsEn extends Translations {
   final reflectionNext = 'Next';
   final reflectionSave = 'Save';
   final reflectionAhaMoment = 'Aha moment';
-  final reflectionAhaMomentQuestion = 'Did you have an Eureka/Aha moment during this session?';
+  final reflectionAhaMomentQuestion =
+      'Did you have an Eureka/Aha moment during this session?';
   final reflectionAhaMomentDescription = 'Describe your Eureka/Aha moment';
 
   // ---------- Edit session ----------

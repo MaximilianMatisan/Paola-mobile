@@ -1,6 +1,7 @@
-// Edit dialog for a session's reflection: time split between activities
-// and mood ratings. Reuses the time split pie and mood selector widgets
-// from the reflection flow.
+// Edit dialog for a session's reflection: mood ratings, the aha moment
+// question with its description, and the time split between activities, in
+// that order (same step order as the post-timer reflection flow). Reuses
+// the time split pie and mood selector widgets from the reflection flow.
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -16,14 +17,20 @@ import 'package:paola_mobile/features/timer/util/pie_chart_utils.dart';
 /// Result of editing a session's reflection.
 class EditSessionResult {
   final List<ActivityReflection>? reflection;
+  final bool hadAhaMoment;
+  final String? ahaMomentDescription;
 
-  const EditSessionResult(this.reflection);
+  const EditSessionResult(
+    this.reflection, {
+    this.hadAhaMoment = false,
+    this.ahaMomentDescription,
+  });
 }
 
 /// Shows a dialog to edit the reflection of [session]. [onDelete] asks and
 /// deletes the session, returning whether it was deleted. Returns the new
-/// reflection or null if cancelled.
-Future<List<ActivityReflection>?> showEditSessionDialog(
+/// [EditSessionResult] (reflection plus aha moment) or null if cancelled.
+Future<EditSessionResult?> showEditSessionDialog(
   BuildContext context,
   FocusSession session,
   Future<bool> Function() onDelete,
@@ -34,7 +41,7 @@ Future<List<ActivityReflection>?> showEditSessionDialog(
     barrierColor: context.colors.scrim,
     builder: (context) => _EditSessionDialog(session, onDelete),
   );
-  return result?.reflection;
+  return result;
 }
 
 class _EditSessionDialog extends StatefulWidget {
@@ -51,6 +58,8 @@ class _EditSessionDialogState extends State<_EditSessionDialog> {
   int _step = 0;
   final _ratings = <StudyActivity, Mood>{};
   final _seconds = <StudyActivity, int>{};
+  bool? _ahaMomentAnswer;
+  final _ahaMomentDescription = TextEditingController();
 
   /// Where the pie's first section starts, in seconds from 12 o'clock.
   int _pieOffset = 0;
@@ -66,7 +75,12 @@ class _EditSessionDialogState extends State<_EditSessionDialog> {
 
   int get _total => widget.session.duration.inSeconds;
 
-  int get _stepCount => 2; // 0: mood ratings, 1: time split
+  int get _stepCount {
+    var count = 2; // 0: mood ratings, then time split
+    // The aha moment description step sits right after the ratings.
+    if (_ahaMomentAnswer == true) count++;
+    return count;
+  }
 
   bool get _lastStep => _step == _stepCount - 1;
 
@@ -81,10 +95,19 @@ class _EditSessionDialogState extends State<_EditSessionDialog> {
         _ratings[r.activity] = r.rating!;
       }
     }
+    // Initialize aha moment from session
+    _ahaMomentAnswer = widget.session.hadAhaMoment;
+    _ahaMomentDescription.text = widget.session.ahaMomentDescription ?? '';
     // If no seconds initialized, split evenly
     if (_seconds.isEmpty && _activities.isNotEmpty) {
       _splitEvenly();
     }
+  }
+
+  @override
+  void dispose() {
+    _ahaMomentDescription.dispose();
+    super.dispose();
   }
 
   /// Step the pie snaps to, which is also the smallest a section can get:
@@ -146,7 +169,19 @@ class _EditSessionDialogState extends State<_EditSessionDialog> {
       ),
   ];
 
-  void _close() => Navigator.of(context).pop(EditSessionResult(_reflection));
+  void _close() {
+    // A "yes" without typed text stores no description, not an empty one.
+    final text = _ahaMomentDescription.text.trim();
+    Navigator.of(context).pop(
+      EditSessionResult(
+        _reflection,
+        hadAhaMoment: _ahaMomentAnswer == true,
+        ahaMomentDescription: _ahaMomentAnswer == true && text.isNotEmpty
+            ? text
+            : null,
+      ),
+    );
+  }
 
   /// Asks, then deletes the session; closes the dialog if it was deleted.
   Future<void> _delete() async {
@@ -210,8 +245,12 @@ class _EditSessionDialogState extends State<_EditSessionDialog> {
                 padding: const EdgeInsets.all(20),
                 child: switch (_step) {
                   0 => _ratingsStep(),
-                  1 => _timeStep(),
-                  _ => const SizedBox.shrink(),
+                  // The description step only exists with a "yes" answer.
+                  1 =>
+                    _ahaMomentAnswer == true
+                        ? _ahaMomentDescriptionStep()
+                        : _timeStep(),
+                  _ => _timeStep(),
                 },
               ),
             ),
@@ -334,6 +373,14 @@ class _EditSessionDialogState extends State<_EditSessionDialog> {
           Semantics(
             label: a.label(context.t),
             value: _durationText(_seconds[a]!),
+            // Required with a value and an increase action; without a snap
+            // the section cannot grow, so the value stays as it is.
+            increasedValue: _durationText(
+              snap == 0 ? _seconds[a]! : (_seconds[a]! + snap).clamp(0, _total),
+            ),
+            decreasedValue: _durationText(
+              snap == 0 ? _seconds[a]! : (_seconds[a]! - snap).clamp(0, _total),
+            ),
             onIncrease: snap == 0
                 ? null
                 : () => _moveEdge((i + 1) % activities.length, snap),
@@ -455,9 +502,56 @@ class _EditSessionDialogState extends State<_EditSessionDialog> {
             ],
           ),
         ],
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 20),
+          child: Hairline(),
+        ),
+        _Heading(context.t.reflectionAhaMomentQuestion),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: PaolaButton(
+                label: context.t.yes,
+                style: _ahaMomentAnswer == true
+                    ? PaolaButtonStyle.primary
+                    : PaolaButtonStyle.secondary,
+                onPressed: () => setState(() => _ahaMomentAnswer = true),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: PaolaButton(
+                label: context.t.no,
+                style: _ahaMomentAnswer == false
+                    ? PaolaButtonStyle.primary
+                    : PaolaButtonStyle.secondary,
+                onPressed: () => setState(() => _ahaMomentAnswer = false),
+              ),
+            ),
+          ],
+        ),
       ],
     );
   }
+
+  Widget _ahaMomentDescriptionStep() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      _Heading(context.t.reflectionAhaMomentDescription),
+      const SizedBox(height: 12),
+      TextField(
+        controller: _ahaMomentDescription,
+        decoration: InputDecoration(
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(PaolaRadius.control),
+          ),
+        ),
+        maxLines: 4,
+        minLines: 4,
+      ),
+    ],
+  );
 
   /// "4 s", "2 min", "1 min 30 s", "1 h 5 min".
   String _durationText(int seconds) {

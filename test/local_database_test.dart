@@ -94,6 +94,93 @@ void main() {
     expect(await db.unsyncedSessions(), isEmpty);
   });
 
+  test(
+    'aha moment is stored, edited, and removed with the reflection',
+    () async {
+      final start = DateTime(2026, 11, 2, 10);
+      await db.saveSession(
+        FocusSession(
+          start: start,
+          mode: TimerMode.pomodoro,
+          periods: [
+            FocusPeriod(
+              start: start,
+              end: start.add(const Duration(minutes: 25)),
+              pickedUp: false,
+            ),
+          ],
+          hadAhaMoment: true,
+          ahaMomentDescription: 'Pie charts are deltas.',
+        ),
+      );
+
+      // Editing keeps the answer and the description.
+      await db.saveSession(
+        (await db.sessions()).single.withReflection(
+          null,
+          hadAhaMoment: true,
+          ahaMomentDescription: 'Deltas, not targets.',
+        ),
+      );
+      var stored = (await db.sessions()).single;
+      expect(stored.hadAhaMoment, isTrue);
+      expect(stored.ahaMomentDescription, 'Deltas, not targets.');
+
+      // Answering "no" removes the description, not just the answer.
+      await db.saveSession(
+        stored.withReflection(
+          null,
+          hadAhaMoment: false,
+          ahaMomentDescription: null,
+        ),
+      );
+      stored = (await db.sessions()).single;
+      expect(stored.hadAhaMoment, isFalse);
+      expect(stored.ahaMomentDescription, isNull);
+    },
+  );
+
+  test('withReflection: an omitted answer keeps the stored description', () {
+    final s = FocusSession(
+      start: DateTime(2026, 11, 2, 10),
+      mode: TimerMode.pomodoro,
+      periods: [
+        FocusPeriod(
+          start: DateTime(2026, 11, 2, 10),
+          end: DateTime(2026, 11, 2, 10, 25),
+          pickedUp: false,
+        ),
+      ],
+      hadAhaMoment: true,
+      ahaMomentDescription: 'Deltas, not targets.',
+    );
+
+    // Only the reflection changes, so answer and description stay.
+    final updated = s.withReflection(null);
+    expect(updated.hadAhaMoment, isTrue);
+    expect(updated.ahaMomentDescription, 'Deltas, not targets.');
+  });
+
+  test('withReflection: yes with no description clears a stored one', () {
+    final s = FocusSession(
+      start: DateTime(2026, 11, 2, 10),
+      mode: TimerMode.pomodoro,
+      periods: [
+        FocusPeriod(
+          start: DateTime(2026, 11, 2, 10),
+          end: DateTime(2026, 11, 2, 10, 25),
+          pickedUp: false,
+        ),
+      ],
+      hadAhaMoment: true,
+      ahaMomentDescription: 'Deltas, not targets.',
+    );
+
+    final updated = s.withReflection(null, hadAhaMoment: true);
+    expect(updated.hadAhaMoment, isTrue);
+    expect(updated.ahaMomentDescription, isNull);
+  });
+
   test('deleted sessions disappear', () async {
     final s = session(DateTime(2026, 11, 2, 10));
     await db.saveSession(s);

@@ -16,16 +16,15 @@
 //   timer_mode         stopwatch / pomodoro / flowtime
 //   periods            JSON list of {start, end, picked_up}
 //   reflection         JSON list of {activity, rating, seconds} or NULL
+//   had_aha_moment     0/1, whether the user had an aha moment
+//   aha_moment_description  TEXT, the description of it, NULL = none
 //   pending            0/1, changed here and not yet sent to the web app
 //   deleted            0/1, deleted here, still to be deleted on the web app
 //   course_id          course the user picked after the session, NULL = none;
 //                      optional
 //
-// focus_sessions:
-//   aha_moment_description  TEXT, NULL = no description
-//
-// focus_sessions has no migrations yet: after a change of its schema the app
-// is reinstalled.
+// Schema changes ride on the versions in LocalDatabase.init's onUpgrade:
+// 2 dropped the exercise tables, 3 added the aha_moment_description column.
 //
 // course and course_activation_code have the web app's names and columns
 // (see its init-db.sql), so rows can be copied from there into
