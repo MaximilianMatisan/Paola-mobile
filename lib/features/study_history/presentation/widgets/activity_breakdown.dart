@@ -58,6 +58,12 @@ class _ActivityBreakdownState extends State<ActivityBreakdown> {
   Widget build(BuildContext context) {
     final slices = _slices;
     if (slices.isEmpty) return const SizedBox.shrink();
+    if (slices.where((s) => s.key != ChartPart.unassigned).length == 1) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [for (final s in slices) _SliceRow(slice: s)],
+      );
+    }
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
@@ -101,13 +107,13 @@ class _SliceRow extends StatelessWidget {
   final _Slice slice;
   final bool selected;
   final bool dimmed;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   const _SliceRow({
     required this.slice,
-    required this.selected,
-    required this.dimmed,
-    required this.onTap,
+    this.selected = false,
+    this.dimmed = false,
+    this.onTap,
   });
 
   @override
@@ -129,8 +135,10 @@ class _SliceRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 3),
           child: Row(
             children: [
-              ChartSwatch(slice.key),
-              const SizedBox(width: 8),
+              if (onTap != null) ...[
+                ChartSwatch(slice.key),
+                const SizedBox(width: 8),
+              ],
               Expanded(
                 child: Text(
                   chartLabel(context, slice.key),
@@ -208,7 +216,6 @@ class _DonutPainter extends CustomPainter {
       start += sweep;
     }
 
-    if (slices.length < 2) return;
     final divider = Paint()
       ..color = colors.background
       ..strokeWidth = _gap;
