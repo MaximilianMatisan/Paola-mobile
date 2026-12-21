@@ -91,10 +91,10 @@ class MovementSensor extends ChangeNotifier {
 
   bool get pickedUp => _remaining != null;
 
-  /// Starts monitoring; the phone is assumed to lie still at first.
-  void start() {
+  /// [since] may be earlier if the timer resumed on the lock screen.
+  void start({DateTime? since}) {
     if (monitoring) return;
-    _periodStart = DateTime.now();
+    _periodStart = since ?? DateTime.now();
     // No accelerometer plugin on desktop (e.g. when testing on Linux).
     if (!Platform.isAndroid && !Platform.isIOS) {
       available = false;
@@ -127,6 +127,15 @@ class MovementSensor extends ChangeNotifier {
           },
         );
     notifyListeners();
+  }
+
+  /// Closes a run paused on the lock screen.
+  void recordRun(DateTime start, DateTime end) {
+    if (monitoring) {
+      stop(at: end);
+    } else if (end.isAfter(start)) {
+      _periods.add(FocusPeriod(start: start, end: end, pickedUp: false));
+    }
   }
 
   /// Stops monitoring and closes the current period. [at] is an earlier

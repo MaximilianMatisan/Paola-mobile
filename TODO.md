@@ -40,7 +40,7 @@
 * [x] wechsel automatisch zu analyse tab nach timer tracking
 * [x] stopwatch als default auswahl auf timer screen
 * [x] sync button für timer daten
-* [ ] Bewegungsdaten erheben wenn flutter app inaktiv
+* [x] Bewegungsdaten erheben wenn flutter app inaktiv
 * [x] alle daten die nicht von heute sind einklappen
 * [x] durchskippen zur letzten woche auf analyse tab möglich
 * [x] daten zu tatsächlichen angegebenen anzeigen
@@ -50,4 +50,10 @@
 ## 30.11.
 * [x] runterziehen auf dem history tab synced die app
 * [x] Bugfix: history verlinkung auf timer screen zeigt richtige werte
-* [ ] Designvorschläge für neue analyse tab stats bzgl mobile nutzung in der webapp an abdullah
+* [x] Designvorschläge für neue analyse tab stats bzgl mobile nutzung in der webapp an abdullah
+
+---
+## 18.12.
+* [ ] daten nachtragen feature
+* [ ] analyse web tab Schedule über den tag
+* [ ] timer nicht pausieren lassen nach movement

@@ -59,6 +59,7 @@ class TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
 
   late final _sensor = MovementSensor(onTimeout: _onPickedUp);
   final _liveActivity = TimerLiveActivity();
+  bool _waitingForLiveActivity = false;
   DateTime? _sessionStart;
 
   /// Study blocks finished before a break. They are saved together with the
@@ -120,8 +121,13 @@ class TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (TimerLiveActivity.supported && state != AppLifecycleState.resumed) {
+      _waitingForLiveActivity = true;
+    }
     if (state == AppLifecycleState.resumed) {
-      _syncFromLiveActivity();
+      _syncFromLiveActivity().whenComplete(
+        () => _waitingForLiveActivity = false,
+      );
       // The day label ("today", "yesterday") may be out of date after
       // midnight.
       setState(() {});
@@ -142,51 +148,35 @@ class TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
   Future<void> _dropStaleLiveActivityResults() async {
     if (!TimerLiveActivity.supported) return;
     _liveActivity.endLeftovers();
-    await TimerBridge.consumeSelfAssessmentMoodString();
-    await TimerBridge.consumeFinishedSeconds();
-    await TimerBridge.consumeFinishedAtMs();
-    await TimerBridge.consumeBreakDiscarded();
+    await TimerBridge.consume();
   }
 
-  /// Takes over what was pressed in the Live Activity while the app was in the background.
+  /// Apply lock-screen pauses before a countdown can expire or a session ends.
   Future<void> _syncFromLiveActivity() async {
-    if (!TimerLiveActivity.supported) return;
-    final moodString = await TimerBridge.consumeSelfAssessmentMoodString();
-    final finishedSeconds = await TimerBridge.consumeFinishedSeconds();
-    final finishedAtMs = await TimerBridge.consumeFinishedAtMs();
-    final breakDiscarded = await TimerBridge.consumeBreakDiscarded() ?? false;
-    if (!mounted) return;
+    if (!TimerLiveActivity.supported || !_liveActivity.active) return;
+    final update = await TimerBridge.consume(runStart: _runStart);
+    if (!mounted || update == null || !_liveActivity.active) return;
 
-    if (breakDiscarded) {
+    if (update.breakDiscarded) {
       if (_onBreak) _discardBreak();
       return;
     }
 
-    if (finishedSeconds != null) {
-      _finishFromLiveActivity(
-        at: finishedAtMs == null
-            ? null
-            : DateTime.fromMillisecondsSinceEpoch(finishedAtMs),
-        mood: Mood.values.asNameMap()[moodString],
-      );
-      return;
+    for (final run in update.runs) {
+      _banked += run.end.difference(run.start);
+      if (!_onBreak) _sensor.recordRun(run.start, run.end);
     }
+    _runStart = update.runStart;
 
-    if (!_liveActivity.active) return;
-    final nativeState = await TimerBridge.getState();
-    if (nativeState == null || !mounted) return;
-    final paused = nativeState['isPaused'] as bool;
-    final accumulated = Duration(
-      seconds: nativeState['accumulatedSeconds'] as int,
-    );
-    final segmentStart = DateTime.fromMillisecondsSinceEpoch(
-      nativeState['currentSegmentStartTimeMs'] as int,
-    );
-    if (paused && _running) {
-      _pause(at: accumulated, stoppedAt: segmentStart);
-    } else if (!paused && !_running) {
-      _banked = accumulated;
-      _start(since: segmentStart);
+    if (update.finishedAt != null) {
+      _finishFromLiveActivity(
+        at: update.finishedAt,
+        mood: Mood.values.asNameMap()[update.mood],
+      );
+    } else if (_running) {
+      _start(since: _runStart);
+    } else {
+      _pause();
     }
   }
 
@@ -263,7 +253,7 @@ class TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
     _runStart = since ?? DateTime.now();
     if (!_onBreak) {
       _sessionStart ??= _runStart;
-      _sensor.start();
+      _sensor.start(since: _runStart);
       SensorRecorder.start();
     }
     _ticker?.cancel();
@@ -273,13 +263,11 @@ class TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
     setState(() {});
   }
 
-  /// [at] is the elapsed time of a pause pressed in the Live Activity,
-  /// [stoppedAt] the moment it was pressed.
-  void _pause({Duration? at, DateTime? stoppedAt}) {
-    _banked = at ?? _elapsed;
+  void _pause() {
+    _banked = _elapsed;
     _runStart = null;
     _ticker?.cancel();
-    _sensor.stop(at: stoppedAt);
+    _sensor.stop();
     _syncNotification();
     _syncLiveActivity();
     setState(() {});
@@ -425,6 +413,8 @@ class TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
   }
 
   void _tick() {
+    // The time since _runStart may still include lock-screen pauses.
+    if (_waitingForLiveActivity && _liveActivity.active) return;
     if (_countingDown && _elapsed >= _phaseTotal) {
       if (_onBreak) {
         _idle();
