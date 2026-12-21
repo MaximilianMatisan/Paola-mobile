@@ -44,31 +44,59 @@ enum SharedTimerState {
             pauseTimer(id: id)
         }
     }
+
+    // The final state alone loses pauses that also ended on the lock screen.
+    private static let changesKey = "pendingTimerChanges"
+    private static let finishedAtKey = "pendingFinishedAtMs"
+    private static let moodKey = "pendingSelfAssessmentMood"
+    private static let discardedKey = "pendingBreakDiscarded"
+
+    private static func recordChange(paused: Bool, atMs: Int) {
+        var changes = defaults.array(forKey: changesKey) ?? []
+        changes.append(["paused": paused, "atMs": atMs] as [String: Any])
+        defaults.set(changes, forKey: changesKey)
+    }
+
+    // Read the changes together with a possible stop and rating, even if
+    // the Live Activity has already ended by the time Flutter resumes.
+    static func consumeTimerUpdate() -> [String: Any] {
+        let store = defaults
+        var update: [String: Any] = [:]
+        for key in [changesKey, finishedAtKey, moodKey, discardedKey] {
+            update[key] = store.object(forKey: key)
+            store.removeObject(forKey: key)
+        }
+        store.removeObject(forKey: "pendingFinishedSeconds")
+        return update
+    }
+
     static func pauseTimer(id: String) {
         let currentTimeMs = Int(Date().timeIntervalSince1970 * 1000)
         
         defaults.set(String(totalSeconds(id: id)), forKey: key(id, "accumulatedSeconds"))
         defaults.set(String(currentTimeMs), forKey: key(id, "currentSegmentStartTimeMs"))
         defaults.set(true, forKey: key(id, "isPaused"))
+        recordChange(paused: true, atMs: currentTimeMs)
     }
     private static func resumeTimer(id: String) {
         let currentTimeMs = Int(Date().timeIntervalSince1970 * 1000)
         
         defaults.set(String(currentTimeMs), forKey: key(id, "currentSegmentStartTimeMs"))
         defaults.set(false, forKey: key(id, "isPaused"))
+        recordChange(paused: false, atMs: currentTimeMs)
     }
     
     static func safeFinalTime(id: String) {
         defaults.set(String(totalSeconds(id: id)), forKey: "pendingFinishedSeconds")
-        defaults.set(currentSegmentStartTime(id: id), forKey: "pendingFinishedAtMs")
+        defaults.set(currentSegmentStartTime(id: id), forKey: finishedAtKey)
     }
     
     static func safeBreakDiscarded() {
-        defaults.set(true, forKey: "pendingBreakDiscarded")
+        defaults.set(true, forKey: discardedKey)
     }
 
     static func safeSelfAssessment(id: String, moodString: String) {
-        defaults.set(moodString, forKey: "pendingSelfAssessmentMood")
+        defaults.set(moodString, forKey: moodKey)
     }
     
     @available(iOS 16.1, *)
