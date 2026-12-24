@@ -32,8 +32,13 @@ import 'package:paola_mobile/features/timer/util/timer_live_activity.dart';
 
 class TimerScreen extends StatefulWidget {
   final VoidCallback onOpenHistory;
+  final DateTime Function() now;
 
-  const TimerScreen({super.key, required this.onOpenHistory});
+  const TimerScreen({
+    super.key,
+    required this.onOpenHistory,
+    this.now = DateTime.now,
+  });
 
   @override
   State<TimerScreen> createState() => TimerScreenState();
@@ -92,8 +97,19 @@ class TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
   /// count up.
   bool get _countingDown => _mode == TimerMode.pomodoro || _onBreak;
 
-  Duration get _elapsed =>
-      _running ? _banked + DateTime.now().difference(_runStart!) : _banked;
+  Duration get _elapsed {
+    final elapsed = _running
+        ? _banked + widget.now().difference(_runStart!)
+        : _banked;
+    return _countingDown && elapsed > _phaseTotal ? _phaseTotal : elapsed;
+  }
+
+  /// Only active runs count towards a deadline. Pauses between runs don't.
+  DateTime? _expiredAt(DateTime start, DateTime until) {
+    if (!_countingDown) return null;
+    final deadline = start.add(_phaseTotal - _banked);
+    return until.isBefore(deadline) ? null : deadline;
+  }
 
   @override
   void initState() {
@@ -125,9 +141,10 @@ class TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
       _waitingForLiveActivity = true;
     }
     if (state == AppLifecycleState.resumed) {
-      _syncFromLiveActivity().whenComplete(
-        () => _waitingForLiveActivity = false,
-      );
+      _syncFromLiveActivity().whenComplete(() {
+        _waitingForLiveActivity = false;
+        if (mounted && _running && _countingDown) _tick();
+      });
       // The day label ("today", "yesterday") may be out of date after
       // midnight.
       setState(() {});
@@ -156,23 +173,37 @@ class TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
     if (!TimerLiveActivity.supported || !_liveActivity.active) return;
     final update = await TimerBridge.consume(runStart: _runStart);
     if (!mounted || update == null || !_liveActivity.active) return;
+    applyLiveActivityUpdate(update);
+  }
 
+  void applyLiveActivityUpdate(TimerUpdate update) {
     if (update.breakDiscarded) {
       if (_onBreak) _discardBreak();
       return;
     }
 
+    DateTime? deadline;
     for (final run in update.runs) {
-      _banked += run.end.difference(run.start);
-      if (!_onBreak) _sensor.recordRun(run.start, run.end);
+      deadline = _expiredAt(run.start, run.end);
+      final end = deadline ?? run.end;
+      _banked += end.difference(run.start);
+      if (!_onBreak) _sensor.recordRun(run.start, end);
+      // Later lock-screen events still refer to the expired phase.
+      if (deadline != null) break;
     }
-    _runStart = update.runStart;
+    _runStart = deadline == null ? update.runStart : null;
+    if (_runStart case final start?) {
+      deadline = _expiredAt(start, update.finishedAt ?? widget.now());
+      if (deadline != null && !_onBreak) _sensor.recordRun(start, deadline);
+    }
 
     if (update.finishedAt != null) {
       _finishFromLiveActivity(
-        at: update.finishedAt,
+        at: deadline ?? update.finishedAt,
         mood: Mood.values.asNameMap()[update.mood],
       );
+    } else if (deadline != null) {
+      _completePhase(deadline);
     } else if (_running) {
       _start(since: _runStart);
     } else {
@@ -232,7 +263,7 @@ class TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
       colors: Theme.of(context).colorScheme,
       title: _phaseTitle,
       rateTitle: context.t.rateSession,
-      segmentStart: _runStart ?? DateTime.now(),
+      segmentStart: _runStart ?? widget.now(),
       accumulated: _banked,
       paused: !_running,
       countsDown: _countingDown,
@@ -247,10 +278,10 @@ class TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
     if (_liveActivity.active) _syncLiveActivity();
   }
 
-  /// [since] resumes a run that was started in the Live Activity.
+  /// [since] may be a lock-screen resume or the start of an ongoing break.
   void _start({DateTime? since}) {
     if (_configuring) TimerNotification.requestPermission();
-    _runStart = since ?? DateTime.now();
+    _runStart = since ?? widget.now();
     if (!_onBreak) {
       _sessionStart ??= _runStart;
       _sensor.start(since: _runStart);
@@ -263,11 +294,20 @@ class TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
     setState(() {});
   }
 
-  void _pause() {
-    _banked = _elapsed;
+  void _pause({bool finishing = false}) {
+    final now = widget.now();
+    if (_runStart case final start?) {
+      final deadline = _expiredAt(start, now);
+      if (deadline != null && !finishing) {
+        _completePhase(deadline);
+        return;
+      }
+      final end = deadline ?? now;
+      _banked += end.difference(start);
+      _sensor.stop(at: end);
+    }
     _runStart = null;
     _ticker?.cancel();
-    _sensor.stop();
     _syncNotification();
     _syncLiveActivity();
     setState(() {});
@@ -367,7 +407,7 @@ class TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
   /// "Keep studying" carries on where the session was.
   Future<void> _finishWithReflection() async {
     final wasRunning = _running;
-    if (wasRunning) _pause();
+    if (wasRunning) _pause(finishing: true);
     final session = _takeWholeSession();
     if (session == null) {
       _reset();
@@ -415,29 +455,41 @@ class TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
   void _tick() {
     // The time since _runStart may still include lock-screen pauses.
     if (_waitingForLiveActivity && _liveActivity.active) return;
-    if (_countingDown && _elapsed >= _phaseTotal) {
-      if (_onBreak) {
-        _idle();
-        _notify(context.t.breakOver, context.t.nextRound);
-        return;
-      }
+    if (!_running) return;
+    final deadline = _expiredAt(_runStart!, widget.now());
+    if (deadline != null) {
+      _completePhase(deadline);
+    } else {
+      setState(() {});
+    }
+  }
+
+  /// Flutter can wake up after both work and break have already ended.
+  void _completePhase(DateTime deadline) {
+    if (!_onBreak) {
+      _sensor.stop(at: deadline);
       _keepBlock();
       _banked = Duration.zero;
-      if (_breakMinutes > 0) {
-        _onBreak = true;
-        _start();
-      } else {
+      if (_breakMinutes == 0) {
         _idle();
+        _notify(context.t.pomodoroFinished, context.t.wellDone);
+        return;
       }
-      _notify(
-        context.t.pomodoroFinished,
-        _breakMinutes > 0
-            ? context.t.breakTime(_breakMinutes)
-            : context.t.wellDone,
-      );
-      return;
+      _onBreak = true;
+      final elapsedBreak = widget.now().difference(deadline);
+      if (elapsedBreak < _phaseTotal) {
+        _start(since: deadline);
+        _notify(
+          context.t.pomodoroFinished,
+          elapsedBreak.inSeconds > 0
+              ? context.t.breakInProgress
+              : context.t.breakTime(_breakMinutes),
+        );
+        return;
+      }
     }
-    setState(() {});
+    _idle();
+    _notify(context.t.breakOver, context.t.nextRound);
   }
 
   /// Ends the flowtime study block and starts the break it earned.
@@ -482,7 +534,7 @@ class TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
         _format(left).replaceAll(' ', ''),
       );
     } else if (countdown) {
-      final end = DateTime.now().add(_phaseTotal - elapsed);
+      final end = _runStart!.add(_phaseTotal - _banked);
       shown = TimerNotification.countdown(title, end);
       final (alertTitle, alertBody) = _onBreak
           ? (t.breakOver, t.nextRound)
@@ -501,10 +553,7 @@ class TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
         ).showSnackBar(SnackBar(content: Text(t.scheduleAlertFailed(e))));
       });
     } else {
-      shown = TimerNotification.stopwatch(
-        title,
-        DateTime.now().subtract(elapsed),
-      );
+      shown = TimerNotification.stopwatch(title, _runStart!.subtract(_banked));
     }
     shown.catchError((Object e) {
       if (!mounted) return;

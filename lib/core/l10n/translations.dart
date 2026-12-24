@@ -114,6 +114,7 @@ abstract class Translations {
   String saveSessionFailed(Object error);
   String get pomodoroFinished;
   String breakTime(int minutes);
+  String get breakInProgress;
   String get breakOver;
   String get nextRound;
   String get wellDone;
@@ -382,6 +383,7 @@ class TranslationsDe extends Translations {
       'Speichern der Sitzung fehlgeschlagen: $error';
   final pomodoroFinished = 'Pomodoro beendet';
   String breakTime(int minutes) => 'Zeit für $minutes Min Pause!';
+  final breakInProgress = 'Die Pause hat bereits begonnen.';
   final breakOver = 'Pause vorbei';
   final nextRound = 'Bereit für die nächste Runde?';
   final wellDone = 'Gut gemacht!';
@@ -727,6 +729,7 @@ class TranslationsEn extends Translations {
   String saveSessionFailed(Object error) => 'Saving the session failed: $error';
   final pomodoroFinished = 'Pomodoro finished';
   String breakTime(int minutes) => 'Time for a $minutes min break!';
+  final breakInProgress = 'Your break has already started.';
   final breakOver = 'Break is over';
   final nextRound = 'Ready for the next round?';
   final wellDone = 'Well done!';
