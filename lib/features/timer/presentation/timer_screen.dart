@@ -119,8 +119,9 @@ class TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
     // Saved, edited, deleted or synced sessions change the newest day.
     LocalDatabase.instance.sessionsChanged.addListener(_reloadLatestDay);
     _dropStaleLiveActivityResults();
-    // A reminder from before the app was (re)started belongs to no timer.
+    // Alerts from before the app was (re)started belong to no timer.
     TimerNotification.cancelReminder();
+    TimerNotification.cancelEnd();
   }
 
   @override
@@ -270,7 +271,32 @@ class TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
       phase: _phaseTotal,
       isBreak: _onBreak,
       hideTime: HideTime.enabled.value && !_onBreak,
+      endAlerts: _endAlerts,
     );
+  }
+
+  /// Alerts for the end of the current phase and, during pomodoro work, also
+  /// for the end of the break that follows by itself.
+  List<EndAlert> get _endAlerts {
+    if (!_countingDown) return const [];
+    final t = context.t;
+    final hasBreak = _breakMinutes > 0;
+    return [
+      if (!_onBreak)
+        (
+          phase: TimerPhase.work,
+          delay: Duration.zero,
+          title: t.pomodoroFinished,
+          body: hasBreak ? t.breakTime(_breakMinutes) : t.wellDone,
+        ),
+      if (_onBreak || hasBreak)
+        (
+          phase: TimerPhase.breakTime,
+          delay: _onBreak ? Duration.zero : Duration(minutes: _breakMinutes),
+          title: t.breakOver,
+          body: t.nextRound,
+        ),
+    ];
   }
 
   /// The setting was switched while a Live Activity is shown.
@@ -515,7 +541,6 @@ class TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
     final countdown = _countingDown;
     final title = _phaseTitle;
     final elapsed = _elapsed;
-    final phase = _onBreak ? TimerPhase.breakTime : TimerPhase.work;
     // Counting down ends by itself; only an open-ended run can be forgotten.
     // Not being able to remind is no reason to bother the user.
     if (_running && !countdown) {
@@ -527,7 +552,11 @@ class TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
     }
     final Future<void> shown;
     if (!_running) {
-      if (countdown) TimerNotification.cancelEnd(phase);
+      // Paused work also moves the break after it; a paused break leaves the
+      // "Pomodoro finished" alert in place.
+      if (countdown) {
+        TimerNotification.cancelEnd(_onBreak ? TimerPhase.breakTime : null);
+      }
       final left = countdown ? _phaseTotal - elapsed : elapsed;
       shown = TimerNotification.paused(
         title,
@@ -536,17 +565,7 @@ class TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
     } else if (countdown) {
       final end = _runStart!.add(_phaseTotal - _banked);
       shown = TimerNotification.countdown(title, end);
-      final (alertTitle, alertBody) = _onBreak
-          ? (t.breakOver, t.nextRound)
-          : _breakMinutes > 0
-          ? (t.pomodoroFinished, t.breakTime(_breakMinutes))
-          : (t.pomodoroFinished, t.wellDone);
-      TimerNotification.scheduleEnd(
-        phase,
-        end,
-        alertTitle,
-        alertBody,
-      ).catchError((Object e) {
+      TimerNotification.scheduleEnds(end, _endAlerts).catchError((Object e) {
         if (!mounted) return;
         ScaffoldMessenger.of(
           context,

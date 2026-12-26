@@ -7,6 +7,7 @@
 
 import Foundation
 import ActivityKit
+import UserNotifications
 
 enum SharedTimerState {
     static let appGroupId = "group.maxi.test.interactivenotification.a"
@@ -37,11 +38,75 @@ enum SharedTimerState {
         
     }
     
-    static func toggle(id: String) {
+    static func toggle(id: String) async {
+        // Once the phase is over the next one is already running, and Flutter
+        // ignores the toggle. Its alert has to stay as well.
+        let phaseOver = remainingSeconds(id: id) <= 0
         if (isPaused(id: id)) {
             resumeTimer(id: id)
+            if !phaseOver { await scheduleEndAlerts(id: id) }
         } else {
             pauseTimer(id: id)
+            if !phaseOver { cancelEndAlerts(id: id) }
+        }
+    }
+
+    // MARK: End alerts
+    // Flutter schedules the alerts for the end of a phase (TimerNotification in
+    // Dart) but is suspended on the lock screen, so the buttons there move or
+    // cancel them. The ids are the ones Flutter uses, so it replaces these
+    // alerts when it comes back.
+
+    private static func endAlerts(id: String) -> [[String: Any]] {
+        defaults.array(forKey: key(id, "endAlerts")) as? [[String: Any]] ?? []
+    }
+
+    private static func remainingSeconds(id: String) -> Int {
+        let phase = Int(defaults.string(forKey: key(id, "phaseSeconds")) ?? "0") ?? 0
+        return phase - totalSeconds(id: id)
+    }
+
+    static func cancelEndAlerts(id: String) {
+        let ids = endAlerts(id: id).compactMap { $0["id"] as? Int }.map(String.init)
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ids)
+    }
+
+    // The app still counts as in the foreground while the lock screen is lit.
+    // flutter_local_notifications then decides whether an alert is shown, and
+    // hides every alert that doesn't carry its own keys.
+    private static func presentationOptions(alertId: Int) -> [String: Any] {
+        [
+            "NotificationId": alertId,
+            "payload": "",
+            "presentAlert": true,
+            "presentSound": true,
+            "presentBadge": false,
+            "presentBanner": true,
+            "presentList": true,
+        ]
+    }
+
+    private static func scheduleEndAlerts(id: String) async {
+        let remaining = remainingSeconds(id: id)
+        for alert in endAlerts(id: id) {
+            guard let alertId = alert["id"] as? Int,
+                  let delay = alert["delaySeconds"] as? Int,
+                  remaining + delay > 0
+            else { continue }
+            let content = UNMutableNotificationContent()
+            content.title = alert["title"] as? String ?? ""
+            content.body = alert["body"] as? String ?? ""
+            content.sound = .default
+            content.userInfo = presentationOptions(alertId: alertId)
+            // Fails if notifications are turned off; the timer works without.
+            try? await UNUserNotificationCenter.current().add(UNNotificationRequest(
+                identifier: String(alertId),
+                content: content,
+                trigger: UNTimeIntervalNotificationTrigger(
+                    timeInterval: TimeInterval(remaining + delay),
+                    repeats: false
+                )
+            ))
         }
     }
 
