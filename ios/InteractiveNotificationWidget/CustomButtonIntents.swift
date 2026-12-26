@@ -20,7 +20,7 @@ struct ToggleTimerIntent: LiveActivityIntent {
     init(activityId: String) { self.activityId = activityId }
     
     func perform() async throws -> some IntentResult {
-        SharedTimerState.toggle(id: activityId)
+        await SharedTimerState.toggle(id: activityId)
         await SharedTimerState.refresh(id: activityId)
         return .result()
     }
@@ -40,6 +40,7 @@ struct EndTimerIntent: LiveActivityIntent {
         if !SharedTimerState.isPaused(id: activityId) {
             SharedTimerState.pauseTimer(id: activityId)
         }
+        SharedTimerState.cancelEndAlerts(id: activityId)
         SharedTimerState.safeFinalTime(id: activityId)
         await SharedTimerState.refresh(id: activityId)
         return .result()
@@ -57,6 +58,7 @@ struct DiscardBreakIntent: LiveActivityIntent {
     init(activityId: String) { self.activityId = activityId }
     
     func perform() async throws -> some IntentResult {
+        SharedTimerState.cancelEndAlerts(id: activityId)
         SharedTimerState.safeBreakDiscarded()
         await SharedTimerState.end(id: activityId)
         return .result()

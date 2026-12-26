@@ -9,6 +9,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:paola_mobile/core/util/constants.dart';
+import 'package:paola_mobile/features/timer/util/timer_notification.dart';
 import 'package:live_activities/live_activities.dart';
 
 class TimerLiveActivity {
@@ -31,7 +32,9 @@ class TimerLiveActivity {
   /// [accumulated] is the time elapsed in the current phase. With
   /// [countsDown] the activity shows what is left of [phase] instead.
   /// With [hideTime] it hides the time; the time is still passed along, so
-  /// pausing there keeps the app in sync.
+  /// pausing there keeps the app in sync. The [endAlerts] are passed along so
+  /// that pausing, resuming or stopping there can also move or cancel them
+  /// while the app is suspended (see ios/SharedTimerState.swift).
   void show({
     required ColorScheme colors,
     required String title,
@@ -43,6 +46,7 @@ class TimerLiveActivity {
     required Duration phase,
     required bool isBreak,
     required bool hideTime,
+    required List<EndAlert> endAlerts,
   }) {
     if (!supported) return;
     final data = {
@@ -56,6 +60,15 @@ class TimerLiveActivity {
       'phaseSeconds': phase.inSeconds.toString(),
       'isBreak': isBreak,
       'hideTime': hideTime,
+      'endAlerts': [
+        for (final alert in endAlerts)
+          {
+            'id': alert.phase.alertId,
+            'delaySeconds': alert.delay.inSeconds,
+            'title': alert.title,
+            'body': alert.body,
+          },
+      ],
     };
     _run(() async {
       if (_activityId == null) {

@@ -1,9 +1,9 @@
 // Ongoing notification that mirrors the study timer on the lock screen and in the status bar for android
 // drawn by system chronometer so app doesn't have to update it every second
 //
-// When a pomodoro phase ends, a separate alert notification is shown.
+// When a pomodoro phase or break ends, a separate alert notification is shown.
 // If a counting-up timer runs for hours, a reminder asks whether it should
-// still be running (on Android and iOS).
+// still be running. Both work on Android and iOS.
 
 import 'dart:io';
 
@@ -12,10 +12,25 @@ import 'package:paola_mobile/core/l10n/app_language.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 
-/// Pomodoro phase whose end is announced by [TimerNotification.scheduleEnd].
+/// Phase whose end is announced by [TimerNotification.scheduleEnds].
 /// Each has its own notification id, so starting the break doesn't replace
 /// the "Pomodoro finished" alert that was just shown.
-enum TimerPhase { work, breakTime }
+enum TimerPhase {
+  work(2),
+  breakTime(3);
+
+  final int alertId;
+  const TimerPhase(this.alertId);
+}
+
+/// Alert for the end of [phase], shown [delay] after the current phase ends:
+/// zero for the current phase itself, the break length for the break after it.
+typedef EndAlert = ({
+  TimerPhase phase,
+  Duration delay,
+  String title,
+  String body,
+});
 
 enum NotificationStatus { allowed, appBlocked, channelBlocked }
 
@@ -35,7 +50,6 @@ class TimerNotification {
   static const _id = 1;
   static const _channelId = 'study_timer';
   static const _alertChannelId = 'timer_alerts';
-  static const _alertIds = {TimerPhase.work: 2, TimerPhase.breakTime: 3};
   static const _reminderId = 4;
 
   /// How long a timer runs without a pause before [scheduleReminder] fires.
@@ -44,8 +58,8 @@ class TimerNotification {
   static const _settings = MethodChannel('paola/notification_settings');
   static bool _ready = false;
 
-  /// The plugin is set up (Android and iOS). The permission and the reminder
-  /// work on both, the rest only on Android ([_ready]).
+  /// The plugin is set up (Android and iOS). The permission, the end alerts
+  /// and the reminder work on both, the rest only on Android ([_ready]).
   static bool _initialized = false;
 
   /// TODO momentan nur für android
@@ -63,6 +77,10 @@ class TimerNotification {
 
   static Future<void>? _permission;
 
+  // End alerts are changed one after another, so pausing right after the start
+  // (or while the permission dialog is open) can't be overtaken by scheduling.
+  static Future<void> _endQueue = Future.value();
+
   /// Called once the plugin was initialized (see core/util/notifications.dart).
   static void init() {
     if (Platform.isAndroid) _ready = true;
@@ -77,8 +95,14 @@ class TimerNotification {
     await _ios?.requestPermissions(alert: true, sound: true, badge: true);
   }
 
-  /// Whether Android will actually show the timer notifications.
+  /// Whether the system will actually show the timer notifications.
   static Future<NotificationStatus> status() async {
+    if (!_initialized) return NotificationStatus.allowed;
+    if (await _ios?.checkPermissions() case final permissions?) {
+      return permissions.isEnabled
+          ? NotificationStatus.allowed
+          : NotificationStatus.appBlocked;
+    }
     if (!_ready) return NotificationStatus.allowed;
     final android = _android;
     if (await android?.areNotificationsEnabled() == false) {
@@ -128,27 +152,35 @@ class TimerNotification {
     if (_ready) await _plugin.cancel(id: _id);
   }
 
-  /// Shows [title]/[body] with sound at [at], when the [phase] ends.
-  static Future<void> scheduleEnd(
-    TimerPhase phase,
-    DateTime at,
-    String title,
-    String body,
-  ) async {
-    if (!_ready) return;
-    await _permission;
-    // Blocked: the alarm would fire but nothing shows; [_show] reports it.
-    if (await status() != NotificationStatus.allowed) return;
-    await _schedule(_alertIds[phase]!, at, title, body);
-  }
+  /// Shows [alerts] with sound, relative to [phaseEnd]. The alert for a break
+  /// is scheduled together with the work before it, since iOS suspends the app
+  /// in the background and nothing could schedule it once the break starts.
+  static Future<void> scheduleEnds(DateTime phaseEnd, List<EndAlert> alerts) =>
+      _changeEnds(() async {
+        await _permission;
+        // Blocked: nothing would show; on Android [_show] reports it.
+        if (await status() != NotificationStatus.allowed) return;
+        for (final (:phase, :delay, :title, :body) in alerts) {
+          final at = phaseEnd.add(delay);
+          // The permission dialog may have been open for that long.
+          if (!at.isAfter(DateTime.now())) continue;
+          await _schedule(phase.alertId, at, title, body);
+        }
+      });
 
   /// Cancels the end alert of [phase], or of both phases (paused or
   /// discarded timer).
-  static Future<void> cancelEnd([TimerPhase? phase]) async {
-    if (!_ready) return;
+  static Future<void> cancelEnd([TimerPhase? phase]) => _changeEnds(() async {
     for (final p in phase == null ? TimerPhase.values : [phase]) {
-      await _plugin.cancel(id: _alertIds[p]!);
+      await _plugin.cancel(id: p.alertId);
     }
+  });
+
+  static Future<void> _changeEnds(Future<void> Function() change) {
+    if (!_initialized) return Future.value();
+    final result = _endQueue.then((_) => change());
+    _endQueue = result.catchError((Object _) {});
+    return result;
   }
 
   /// Asks at [at] whether the timer should still be running, in case the
