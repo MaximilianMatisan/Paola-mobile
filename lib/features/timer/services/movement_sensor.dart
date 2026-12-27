@@ -7,11 +7,8 @@
 //  - it is not lying flat (face up or face down): the gravity direction is
 //    tilted more than [_maxTiltDegrees] from vertical. Holding the phone still
 //    in the hand to use it therefore still counts as picked up.
-// Sustained motion starts a 10 s countdown; if the phone settles again the countdown is
-// cancelled, otherwise [onTimeout] fires (the timer then pauses). After the
-// visible countdown reaches 0 there are [hiddenGraceSeconds] more seconds
-// (not shown, the display stays at 0) in which putting the phone down still
-// cancels the pause.
+// Sustained motion counts as picked up until the phone has settled again. This
+// is only recorded and shown; the timer keeps running.
 //
 // While monitoring, the running time is recorded as gapless periods
 // (still / picked up), which are saved as the session's timeline. On iOS the
@@ -29,17 +26,6 @@ import 'package:sensors_plus/sensors_plus.dart';
 import 'package:paola_mobile/features/timer/models/focus_session.dart';
 
 class MovementSensor extends ChangeNotifier {
-  MovementSensor({required this.onTimeout});
-
-  /// Called when the countdown reached zero without the phone settling.
-  final VoidCallback onTimeout;
-
-  static const countdownSeconds = 10;
-
-  /// Extra seconds after the visible countdown reached 0 before the timer
-  /// actually pauses. Not shown to the user.
-  static const hiddenGraceSeconds = 5;
-
   /// Max change of the acceleration vector (m/s²) between two samples that
   /// still counts as "lying still"; small bumps on the table stay below it.
   static const double _threshold = 0.7;
@@ -66,7 +52,6 @@ class MovementSensor extends ChangeNotifier {
 
   /// Strongest rotation rate since the last accelerometer sample.
   double _rotation = 0;
-  Timer? _countdownTimer;
   double? _prevX, _prevY, _prevZ;
   DateTime? _movingSince;
   DateTime? _lastMotion;
@@ -79,17 +64,10 @@ class MovementSensor extends ChangeNotifier {
   /// False if the device has no (working) accelerometer.
   bool available = true;
 
-  /// Seconds left including the hidden grace period; null while the phone
-  /// lies still.
-  int? _remaining;
+  bool _pickedUp = false;
 
-  /// Seconds shown before the timer pauses (stays at 0 during the hidden
-  /// grace period); null while the phone lies still.
-  int? get countdown => _remaining == null
-      ? null
-      : (_remaining! - hiddenGraceSeconds).clamp(0, countdownSeconds);
-
-  bool get pickedUp => _remaining != null;
+  /// Whether the phone is being moved or held right now.
+  bool get pickedUp => _pickedUp;
 
   /// [since] may be earlier if the timer resumed on the lock screen.
   void start({DateTime? since}) {
@@ -148,11 +126,12 @@ class MovementSensor extends ChangeNotifier {
     _gyroSub?.cancel();
     _gyroSub = null;
     _rotation = 0;
-    _countdownTimer?.cancel();
-    _closePeriod(DateTime.now(), pickedUp: pickedUp);
+    final now = DateTime.now();
+    _settleIfResting(now);
+    _closePeriod(now, pickedUp: _pickedUp);
     if (at != null) _cutOff(at);
     _periodStart = null;
-    _remaining = null;
+    _pickedUp = false;
     _prevX = _prevY = _prevZ = null;
     _movingSince = _lastMotion = null;
     notifyListeners();
@@ -196,15 +175,25 @@ class MovementSensor extends ChangeNotifier {
     _rotation = 0;
 
     final now = DateTime.now();
+    _settleIfResting(now);
     if (isMotion(change: motion, rotation: rotation, x: e.x, y: e.y, z: e.z)) {
       if (_lastMotion == null || now.difference(_lastMotion!) > motionGap) {
         _movingSince = now;
       }
       _lastMotion = now;
-      if (!pickedUp && now.difference(_movingSince!) >= pickUpTime) {
-        _startCountdown(_movingSince!);
+      if (!_pickedUp && now.difference(_movingSince!) >= pickUpTime) {
+        _closePeriod(_movingSince!, pickedUp: false);
+        _pickedUp = true;
+        notifyListeners();
       }
     }
+  }
+
+  void _settleIfResting(DateTime now) {
+    if (!_pickedUp || now.difference(_lastMotion!) < settleTime) return;
+    _closePeriod(_lastMotion!, pickedUp: true);
+    _pickedUp = false;
+    notifyListeners();
   }
 
   static bool isMotion({
@@ -224,33 +213,10 @@ class MovementSensor extends ChangeNotifier {
     return tilt <= _maxTiltDegrees;
   }
 
-  void _startCountdown(DateTime since) {
-    _closePeriod(since, pickedUp: false);
-    _remaining = countdownSeconds + hiddenGraceSeconds;
-    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      final lastMotion = _lastMotion!;
-      if (DateTime.now().difference(lastMotion) >= settleTime) {
-        // Put down again in time: the pick-up ends with the last motion.
-        _countdownTimer?.cancel();
-        _closePeriod(lastMotion, pickedUp: true);
-        _remaining = null;
-      } else {
-        _remaining = _remaining! - 1;
-        if (_remaining! <= 0) {
-          onTimeout();
-          return;
-        }
-      }
-      notifyListeners();
-    });
-    notifyListeners();
-  }
-
   @override
   void dispose() {
     _sub?.cancel();
     _gyroSub?.cancel();
-    _countdownTimer?.cancel();
     super.dispose();
   }
 }

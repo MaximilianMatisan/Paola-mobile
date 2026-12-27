@@ -56,4 +56,4 @@
 ## 18.12.
 * [ ] daten nachtragen feature
 * [ ] analyse web tab Schedule über den tag
-* [ ] timer nicht pausieren lassen nach movement
+* [x] timer nicht pausieren lassen nach movement

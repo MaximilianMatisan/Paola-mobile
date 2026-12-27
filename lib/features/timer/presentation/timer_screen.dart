@@ -2,7 +2,7 @@
 // nicht zu study_log geschrieben (dafür wären kurs, sheet und exercise nötig),
 // stattdessen in focus_period geschrieben; der kurs wird optional nach dem
 // timer im reflexions-popup gewählt
-// wenn sensoren bewegung aufnehmen, 10s countdown, bis pausiert wird
+// sensoren nehmen bewegung nur auf, der timer läuft dabei weiter
 // bewegungsphasen und pausen auf history seite einsehbar
 
 import 'dart:async';
@@ -62,7 +62,7 @@ class TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
   DateTime? _runStart;
   Timer? _ticker;
 
-  late final _sensor = MovementSensor(onTimeout: _onPickedUp);
+  late final _sensor = MovementSensor();
   final _liveActivity = TimerLiveActivity();
   bool _waitingForLiveActivity = false;
   DateTime? _sessionStart;
@@ -362,14 +362,6 @@ class TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
       message: context.t.discardMessage,
     );
     if (confirmed && mounted) _reset();
-  }
-
-  /// Pauses because the countdown ran out while the phone was in use.
-  void _onPickedUp() {
-    _pause();
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(context.t.pausedPickedUp)));
   }
 
   /// Stops recording and hands out the current study block, if there is one.
@@ -919,8 +911,8 @@ class TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
   }
 }
 
-/// Under the dial: a quiet "Phone resting" line, or a red strip with the
-/// countdown after the phone was picked up.
+/// Under the dial: a quiet "Phone resting" line, or a red strip while the
+/// phone is picked up.
 class _MovementStatus extends StatelessWidget {
   final MovementSensor sensor;
 
@@ -928,8 +920,7 @@ class _MovementStatus extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final countdown = sensor.countdown;
-    if (countdown == null) {
+    if (!sensor.pickedUp) {
       final available = sensor.available;
       return Row(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -955,21 +946,12 @@ class _MovementStatus extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              context.t.phoneMoved(countdown),
+              context.t.phoneMoved,
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w500,
                 color: context.colors.error,
               ),
-            ),
-          ),
-          Text(
-            '$countdown',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w600,
-              color: context.colors.error,
-              fontFeatures: [FontFeature.tabularFigures()],
             ),
           ),
         ],

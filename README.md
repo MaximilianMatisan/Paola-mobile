@@ -7,9 +7,9 @@ Die App funktioniert ohne Konto. Eine Verbindung zur Paola-Web-App ist optional.
 ## Funktionen
 
 - **Timer** mit drei Modi: Stoppuhr (Standard), Pomodoro und Flowtime. Wird das
-  Handy hochgenommen, erkennt der Bewegungssensor das und pausiert den Timer.
-  Die laufende Zeit lässt sich ausblenden. Auf iOS läuft der Timer als Live
-  Activity weiter, auf Android als Benachrichtigung.
+  Handy hochgenommen, erkennt der Bewegungssensor das und hält es im Verlauf
+  fest. Die laufende Zeit lässt sich ausblenden. Auf iOS
+  läuft der Timer als Live Activity weiter, auf Android als Benachrichtigung.
 - **Reflexion** nach jeder Sitzung: Was wurde gemacht, wie lief es, und wie
   verteilt sich die Zeit auf die einzelnen Aktivitäten?
 - **Verlauf und Analyse:** Wochenübersicht mit Diagramm, Sitzungen pro Tag und

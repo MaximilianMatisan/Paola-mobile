@@ -110,7 +110,6 @@ abstract class Translations {
   String get discardSession;
   String get discardTitle;
   String get discardMessage;
-  String get pausedPickedUp;
   String saveSessionFailed(Object error);
   String get pomodoroFinished;
   String breakTime(int minutes);
@@ -125,7 +124,7 @@ abstract class Translations {
   String lockScreenFailed(Object error);
   String get phoneResting;
   String get sensorUnavailable;
-  String phoneMoved(int seconds);
+  String get phoneMoved;
   String get history;
 
   // ---------- Main environment - core/navigation/main_environment.dart ----------
@@ -378,7 +377,6 @@ class TranslationsDe extends Translations {
   final discardSession = 'Sitzung verwerfen';
   final discardTitle = 'Diese Sitzung löschen?';
   final discardMessage = 'Die bisher erfasste Zeit wird verworfen.';
-  final pausedPickedUp = 'Timer pausiert: Handy wurde aufgehoben';
   String saveSessionFailed(Object error) =>
       'Speichern der Sitzung fehlgeschlagen: $error';
   final pomodoroFinished = 'Pomodoro beendet';
@@ -399,7 +397,7 @@ class TranslationsDe extends Translations {
       'Sperrbildschirm-Timer fehlgeschlagen: $error';
   final phoneResting = 'Handy liegt still';
   final sensorUnavailable = 'Bewegungssensor nicht verfügbar';
-  String phoneMoved(int seconds) => 'Handy bewegt. Pause beginnt in $seconds s';
+  final phoneMoved = 'Handy aufgehoben. Lege es wieder flach hin.';
   final history = 'Verlauf';
 
   // ---------- Hauptumgebung ----------
@@ -595,7 +593,7 @@ class TranslationsDe extends Translations {
     'Lernzeit per Scrollen im Timer-Kreis einstellen und darunter die Pausenlänge wählen, dann „Starten“ oder auf den Kreis tippen.',
     'Auf den Kreis tippen, um zu pausieren bzw. fortzusetzen.',
     'Ist die Zeit um, kommt ein Hinweis und die Pause startet automatisch. Danach wirst du gefragt, was du gemacht hast und wie es lief.',
-    'Leg das Handy währenddessen hin: Wird es länger als 10 Sekunden bewegt, pausiert der Timer.',
+    'Leg das Handy währenddessen hin: Hebst du es auf wird die Zeit im Verlauf aber als „aufgehoben“ angezeigt.',
     '„Beenden und speichern“ legt die Sitzung im Verlauf ab, „Sitzung verwerfen“ löscht sie.',
   ];
   final helpStopwatchTitle = 'Stoppuhr';
@@ -604,7 +602,7 @@ class TranslationsDe extends Translations {
   final helpStopwatchBullets = const [
     '„Starten“ oder auf den Kreis tippen; der Ring füllt sich einmal pro Minute.',
     'Auf den Kreis tippen, um zu pausieren oder fortzusetzen.',
-    'Leg das Handy währenddessen hin: Wird es länger als 10 Sekunden bewegt, pausiert der Timer.',
+    'Leg das Handy währenddessen hin: Hebst du es auf wird die Zeit im Verlauf aber als „aufgehoben“ angezeigt.',
     '„Beenden und speichern“ legt die Sitzung im Verlauf ab, „Sitzung verwerfen“ löscht sie.',
   ];
   final helpFlowtimeTitle = 'Flowtime-Timer';
@@ -615,7 +613,7 @@ class TranslationsDe extends Translations {
     'Lässt die Konzentration nach, erneut auf den Kreis tippen: Du gibst kurz an, was du gemacht hast, danach startet die Pause.',
     'Pausenlänge: \n bis 25 Min Lernzeit = 5 Min Pause, \n bis 50 Min = 8 Min Pause, länger = 10 Min Pause.',
     'Mit „Weiterlernen“ im Reflexionsfenster läuft derselbe Block ohne Pause weiter.',
-    'Leg das Handy währenddessen hin: Wird es länger als 10 Sekunden bewegt, pausiert der Timer.',
+    'Leg das Handy währenddessen hin: Hebst du es auf wird die Zeit im Verlauf aber als „aufgehoben“ angezeigt.',
   ];
   final helpHistoryTitle = 'Verlauf';
   final helpHistoryIntro = 'Deine gespeicherten Lernsitzungen.';
@@ -725,7 +723,6 @@ class TranslationsEn extends Translations {
   final discardSession = 'Discard session';
   final discardTitle = 'Delete this session?';
   final discardMessage = "The time you've tracked so far will be discarded.";
-  final pausedPickedUp = 'Timer paused: phone was picked up';
   String saveSessionFailed(Object error) => 'Saving the session failed: $error';
   final pomodoroFinished = 'Pomodoro finished';
   String breakTime(int minutes) => 'Time for a $minutes min break!';
@@ -744,7 +741,7 @@ class TranslationsEn extends Translations {
   String lockScreenFailed(Object error) => 'Lock screen timer failed: $error';
   final phoneResting = 'Phone resting';
   final sensorUnavailable = 'Motion sensor unavailable';
-  String phoneMoved(int seconds) => 'Phone moved. Pausing in $seconds s';
+  final phoneMoved = 'Phone picked up. Lay it flat.';
   final history = 'History';
 
   // ---------- Main environment ----------
@@ -935,7 +932,7 @@ class TranslationsEn extends Translations {
     'Set the study time by scrolling in the timer circle and pick a break length below, then tap "Start" or the circle to start.',
     'Tap the circle to pause or resume.',
     "When the time is up you get an alert and the break starts automatically. Then you're asked what you did and how it went.",
-    'Put your phone down: if it moves for more than 10 seconds, the timer pauses.',
+    'Put your phone down: if you pick it up your history shows that time as picked up.',
     '"Finish and save" stores the session in your history, "Discard session" deletes it.',
   ];
   final helpStopwatchTitle = 'Stopwatch';
@@ -944,7 +941,7 @@ class TranslationsEn extends Translations {
   final helpStopwatchBullets = const [
     'Tap "Start" or the circle; the ring fills once per minute.',
     'Tap the circle to pause or resume.',
-    'Put your phone down: if it moves for more than 10 seconds, the timer pauses.',
+    'Put your phone down: if you pick it up your history shows that time as picked up.',
     '"Finish and save" stores the session in your history, "Discard session" deletes it.',
   ];
   final helpFlowtimeTitle = 'Flowtime timer';
@@ -955,7 +952,7 @@ class TranslationsEn extends Translations {
     'When your focus fades, tap the circle again: you briefly note what you did, then the break starts.',
     'Break length: up to 25 min of study = 5 min break, up to 50 min = 8 min break, longer = 10 min break.',
     '"Keep studying" in the reflection carries on with the same block without a break.',
-    'Put your phone down: if it moves for more than 10 seconds, the timer pauses.',
+    'Put your phone down: if you pick it up your history shows that time as picked up.',
   ];
   final helpHistoryTitle = 'History';
   final helpHistoryIntro = 'Your saved study sessions.';
