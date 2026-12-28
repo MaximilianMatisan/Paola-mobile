@@ -97,6 +97,10 @@ class TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
   /// count up.
   bool get _countingDown => _mode == TimerMode.pomodoro || _onBreak;
 
+  /// Whether the current phase is pomodoro work that ends in a break.
+  bool get _breakFollows =>
+      _mode == TimerMode.pomodoro && !_onBreak && _breakMinutes > 0;
+
   Duration get _elapsed {
     final elapsed = _running
         ? _banked + widget.now().difference(_runStart!)
@@ -178,17 +182,18 @@ class TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
   }
 
   void applyLiveActivityUpdate(TimerUpdate update) {
-    if (update.breakDiscarded) {
-      if (_onBreak) _discardBreak();
-      return;
-    }
-
+    // The lock screen counts on into the break, so pauses there belong to it.
+    // Stopping always ends the session with the work before the break.
+    final stopped = update.finishedAt != null;
+    var breakBegan = false;
     DateTime? deadline;
     for (final run in update.runs) {
-      deadline = _expiredAt(run.start, run.end);
-      final end = deadline ?? run.end;
-      _banked += end.difference(run.start);
-      if (!_onBreak) _sensor.recordRun(run.start, end);
+      deadline = _bankRun(run.start, run.end);
+      if (deadline != null && _breakFollows && !stopped) {
+        _beginBreak(deadline);
+        breakBegan = true;
+        deadline = _bankRun(deadline, run.end);
+      }
       // Later lock-screen events still refer to the expired phase.
       if (deadline != null) break;
     }
@@ -198,18 +203,35 @@ class TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
       if (deadline != null && !_onBreak) _sensor.recordRun(start, deadline);
     }
 
-    if (update.finishedAt != null) {
+    if (update.breakDiscarded) {
+      if (_onBreak) _discardBreak();
+    } else if (stopped) {
       _finishFromLiveActivity(
         at: deadline ?? update.finishedAt,
         mood: Mood.values.asNameMap()[update.mood],
       );
     } else if (deadline != null) {
       _completePhase(deadline);
-    } else if (_running) {
-      _start(since: _runStart);
     } else {
-      _pause();
+      if (_running) {
+        _start(since: _runStart);
+      } else {
+        _pause();
+      }
+      if (breakBegan) {
+        _notify(context.t.pomodoroFinished, context.t.breakInProgress);
+      }
     }
+  }
+
+  /// Adds a run that ended on the lock screen to the current phase, up to the
+  /// phase's end. Returns that end if the run reached it.
+  DateTime? _bankRun(DateTime start, DateTime end) {
+    final deadline = _expiredAt(start, end);
+    final until = deadline ?? end;
+    _banked += until.difference(start);
+    if (!_onBreak) _sensor.recordRun(start, until);
+    return deadline;
   }
 
   /// Stopped on the lock screen [at] that moment: ends the whole session up
@@ -271,6 +293,11 @@ class TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
       phase: _phaseTotal,
       isBreak: _onBreak,
       hideTime: HideTime.enabled.value && !_onBreak,
+      pomodoroBreak: Duration(
+        minutes: _mode == TimerMode.pomodoro ? _breakMinutes : 0,
+      ),
+      workLabel: context.t.pomodoro,
+      breakLabel: context.t.breakLabel,
       endAlerts: _endAlerts,
     );
   }
@@ -485,15 +512,14 @@ class TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
   /// Flutter can wake up after both work and break have already ended.
   void _completePhase(DateTime deadline) {
     if (!_onBreak) {
-      _sensor.stop(at: deadline);
-      _keepBlock();
-      _banked = Duration.zero;
-      if (_breakMinutes == 0) {
+      if (!_breakFollows) {
+        _sensor.stop(at: deadline);
+        _keepBlock();
         _idle();
         _notify(context.t.pomodoroFinished, context.t.wellDone);
         return;
       }
-      _onBreak = true;
+      _beginBreak(deadline);
       final elapsedBreak = widget.now().difference(deadline);
       if (elapsedBreak < _phaseTotal) {
         _start(since: deadline);
@@ -508,6 +534,15 @@ class TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
     }
     _idle();
     _notify(context.t.breakOver, context.t.nextRound);
+  }
+
+  /// Puts the pomodoro block that ended [at] that moment aside; the break is
+  /// the current phase from then on.
+  void _beginBreak(DateTime at) {
+    _sensor.stop(at: at);
+    _keepBlock();
+    _banked = Duration.zero;
+    _onBreak = true;
   }
 
   /// Ends the flowtime study block and starts the break it earned.

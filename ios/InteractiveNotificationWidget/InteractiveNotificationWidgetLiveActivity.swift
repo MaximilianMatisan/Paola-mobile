@@ -34,21 +34,41 @@ struct InteractiveNotificationWidgetLiveActivity: Widget {
             let backgroundColor = getBackgroundColor(context: context)
             let shownTime = getShownTime(context: context)
             let icon = getIcon(context: context)
+            let textColor = getTextColor(context: context)
+            let containerColor = getContainerColor(context: context)
+            let clocks = PhaseClock.pair(id: context.attributes.id.uuidString)
 
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Text(icon).font(.title)
+                    if clocks == nil { Text(icon).font(.title) }
                 }
                 DynamicIslandExpandedRegion(.center) {
-                    VStack {
-                        Text(getTitle(context: context)).font(.title3)
-                        shownTime
+                    if clocks == nil {
+                        VStack {
+                            Text(getTitle(context: context)).font(.title3)
+                            shownTime
+                        }
+                    }
+                }
+                DynamicIslandExpandedRegion(.bottom) {
+                    if let clocks {
+                        createPhaseClocks(clocks, textColor: textColor, containerColor: containerColor)
+                            // Keeps clear of the island's round corners.
+                            .padding([.horizontal, .bottom], 6)
                     }
                 }
             } compactLeading: {
-                Text(icon)
+                if let clocks {
+                    createCompactClock(clocks.work)
+                } else {
+                    Text(icon)
+                }
             } compactTrailing: {
-                shownTime.monospacedDigit()
+                if let clocks {
+                    createCompactClock(clocks.rest)
+                } else {
+                    shownTime.monospacedDigit()
+                }
             } minimal: {
                 Text(icon)
             }
@@ -65,34 +85,45 @@ struct InteractiveNotificationWidgetLiveActivity: Widget {
 
         let activityID = context.attributes.id.uuidString
 
-        return VStack(alignment: .leading, spacing: 0) {
-            Text("\(getIcon(context: context)) \(getTitle(context: context))")
-                .font(.subheadline)
-                .bold()
-                .foregroundStyle(textColor)
-                .padding(EdgeInsets(
-                    top: DEFAULT_PADDING,
-                    leading: DEFAULT_PADDING * 2,
-                    bottom: 0,
-                    trailing: DEFAULT_PADDING * 2
-                ))
-            HStack{
-                getShownTime(context: context)
-                    .monospacedDigit()
-                    .padding(DEFAULT_PADDING)
-                    .background(
-                        RoundedRectangle(cornerRadius: 2*DEFAULT_CORNER_RADIUS)
-                            .fill(containerColor)
-                    )
-                Spacer()
-                createTimerLiveActivityButtons(
-                    activityID: activityID,
-                    isPaused: isPaused,
-                    isBreak: isBreak,
-                    textColor: textColor,
-                    containerColor: containerColor
-                )
-            }.padding(DEFAULT_PADDING)
+        let buttons = createTimerLiveActivityButtons(
+            activityID: activityID,
+            isPaused: isPaused,
+            isBreak: isBreak,
+            textColor: textColor,
+            containerColor: containerColor
+        )
+
+        return Group {
+            if let clocks = PhaseClock.pair(id: activityID) {
+                HStack(spacing: DEFAULT_PADDING) {
+                    createPhaseClocks(clocks, textColor: textColor, containerColor: containerColor)
+                    buttons
+                }.padding(DEFAULT_PADDING)
+            } else {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("\(getIcon(context: context)) \(getTitle(context: context))")
+                        .font(.subheadline)
+                        .bold()
+                        .foregroundStyle(textColor)
+                        .padding(EdgeInsets(
+                            top: DEFAULT_PADDING,
+                            leading: DEFAULT_PADDING * 2,
+                            bottom: 0,
+                            trailing: DEFAULT_PADDING * 2
+                        ))
+                    HStack{
+                        getShownTime(context: context)
+                            .monospacedDigit()
+                            .padding(DEFAULT_PADDING)
+                            .background(
+                                RoundedRectangle(cornerRadius: 2*DEFAULT_CORNER_RADIUS)
+                                    .fill(containerColor)
+                            )
+                        Spacer()
+                        buttons
+                    }.padding(DEFAULT_PADDING)
+                }
+            }
         }
         .activityBackgroundTint(backgroundColor)
         .activitySystemActionForegroundColor(Color.black)
@@ -180,18 +211,52 @@ struct InteractiveNotificationWidgetLiveActivity: Widget {
             .foregroundStyle(getTextColor(context: context))
         
     }
-    func formatTime(seconds: Int) -> String {
-        let hs = seconds / 60 / 60
-        let mins = (seconds / 60) % 60
-        let secs = seconds % 60
-        
-        if hs <= 0 {
-            return String(format: "%d:%02d", mins, secs)
-        } else {
-            return String(format: "%d:%02d:%02d", hs, mins, secs)
+
+    /// The timer text takes all the width it gets, so the island needs a limit.
+    func createCompactClock(_ clock: PhaseClock) -> some View {
+        HStack(spacing: 2) {
+            Text(clock.icon)
+            clock.time.monospacedDigit().frame(maxWidth: 38)
+        }
+        .font(.caption2)
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+    }
+
+    /// Work and break next to each other, each with its bar.
+    func createPhaseClocks(
+        _ clocks: (work: PhaseClock, rest: PhaseClock),
+        textColor: Color,
+        containerColor: Color
+    ) -> some View {
+        HStack(spacing: DEFAULT_PADDING) {
+            createPhaseClock(clocks.work, textColor: textColor, containerColor: containerColor)
+            createPhaseClock(clocks.rest, textColor: textColor, containerColor: containerColor)
         }
     }
-    
+    func createPhaseClock(_ clock: PhaseClock, textColor: Color, containerColor: Color) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("\(clock.icon) \(clock.label)")
+                .font(.caption)
+                .bold()
+            clock.time
+                .font(.title2)
+                .bold()
+                .monospacedDigit()
+            clock.bar
+                .progressViewStyle(.linear)
+                .tint(textColor)
+                // A running bar would otherwise take more height than a still one.
+                .frame(height: 6)
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+        .foregroundStyle(textColor)
+        .padding(DEFAULT_PADDING)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(containerColor, in: RoundedRectangle(cornerRadius: 1.5 * DEFAULT_CORNER_RADIUS))
+    }
+
     func createLockscreenSelfAssessment(context: ActivityViewContext<LiveActivitiesAppAttributes>) -> some View {
         let backgroundColor = getBackgroundColor(context: context)
         let containerColor = getContainerColor(context: context)

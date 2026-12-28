@@ -1,9 +1,11 @@
 // Live Activity that mirrors the study timer on the lock screen and in the
 // Dynamic Island (iOS only, see ios/InteractiveNotificationWidget). It shows
 // the current phase like the dial: pomodoro work and breaks count down,
-// stopwatch and flowtime work count up. Pause/resume and stop (during a break:
-// discard) can be pressed there, and the app picks those up via [TimerBridge]
-// when it comes back to the foreground.
+// stopwatch and flowtime work count up. A pomodoro shows work and break side by
+// side, since the activity can't be updated while the app is suspended.
+// Pause/resume and stop can be pressed there, and the app picks those up via
+// [TimerBridge] when it comes back to the foreground. Stop turns into discard
+// once the activity is redrawn during a break; until then it ends the session.
 
 import 'dart:io';
 
@@ -35,6 +37,8 @@ class TimerLiveActivity {
   /// pausing there keeps the app in sync. The [endAlerts] are passed along so
   /// that pausing, resuming or stopping there can also move or cancel them
   /// while the app is suspended (see ios/SharedTimerState.swift).
+  /// [pomodoroBreak] is the break shown next to the pomodoro work, during both
+  /// phases; zero shows only the current phase.
   void show({
     required ColorScheme colors,
     required String title,
@@ -46,6 +50,9 @@ class TimerLiveActivity {
     required Duration phase,
     required bool isBreak,
     required bool hideTime,
+    required Duration pomodoroBreak,
+    required String workLabel,
+    required String breakLabel,
     required List<EndAlert> endAlerts,
   }) {
     if (!supported) return;
@@ -60,6 +67,9 @@ class TimerLiveActivity {
       'phaseSeconds': phase.inSeconds.toString(),
       'isBreak': isBreak,
       'hideTime': hideTime,
+      'breakSeconds': pomodoroBreak.inSeconds.toString(),
+      'workLabel': workLabel,
+      'breakLabel': breakLabel,
       'endAlerts': [
         for (final alert in endAlerts)
           {

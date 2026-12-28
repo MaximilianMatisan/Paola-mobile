@@ -39,8 +39,9 @@ enum SharedTimerState {
     }
     
     static func toggle(id: String) async {
-        // Once the phase is over the next one is already running, and Flutter
-        // ignores the toggle. Its alert has to stay as well.
+        enterBreakIfDue(id: id)
+        // Once a break, or work without one, is over Flutter ignores the
+        // toggle. Its alert has to stay as well.
         let phaseOver = remainingSeconds(id: id) <= 0
         if (isPaused(id: id)) {
             resumeTimer(id: id)
@@ -49,6 +50,46 @@ enum SharedTimerState {
             pauseTimer(id: id)
             if !phaseOver { cancelEndAlerts(id: id) }
         }
+    }
+
+    // MARK: Break after pomodoro work
+    // Flutter is suspended on the lock screen, so the activity shows the work
+    // phase and its break side by side from the start. The system then counts
+    // down one after the other without a redraw.
+
+    /// Length of the break shown next to the work phase, 0 if there is none.
+    static func breakSeconds(id: String) -> Int {
+        Int(defaults.string(forKey: key(id, "breakSeconds")) ?? "0") ?? 0
+    }
+
+    static func phaseSeconds(id: String) -> Int {
+        Int(defaults.string(forKey: key(id, "phaseSeconds")) ?? "0") ?? 0
+    }
+
+    /// When the current phase is over if it runs without another pause.
+    static func phaseEnd(id: String) -> Date {
+        let left = phaseSeconds(id: id) - accumulatedSeconds(id: id)
+        return Date(timeIntervalSince1970: Double(currentSegmentStartTime(id: id)) / 1000 + Double(left))
+    }
+
+    /// Makes the break the current phase once it has begun, so that a pause
+    /// applies to it and not to the work phase before.
+    private static func enterBreakIfDue(id: String) {
+        let end = phaseEnd(id: id)
+        guard breakSeconds(id: id) > 0, !isPaused(id: id), Date() >= end,
+              !defaults.bool(forKey: key(id, "isBreak"))
+        else { return }
+        // Only the alert for the end of the break is left.
+        let alerts = endAlerts(id: id).compactMap { alert -> [String: Any]? in
+            guard let delay = alert["delaySeconds"] as? Int, delay > 0 else { return nil }
+            return alert.merging(["delaySeconds": 0]) { _, new in new }
+        }
+        defaults.set(alerts, forKey: key(id, "endAlerts"))
+        defaults.set(true, forKey: key(id, "isBreak"))
+        defaults.set(false, forKey: key(id, "hideTime"))
+        defaults.set(String(breakSeconds(id: id)), forKey: key(id, "phaseSeconds"))
+        defaults.set("0", forKey: key(id, "accumulatedSeconds"))
+        defaults.set(String(Int(end.timeIntervalSince1970 * 1000)), forKey: key(id, "currentSegmentStartTimeMs"))
     }
 
     // MARK: End alerts
@@ -62,8 +103,7 @@ enum SharedTimerState {
     }
 
     private static func remainingSeconds(id: String) -> Int {
-        let phase = Int(defaults.string(forKey: key(id, "phaseSeconds")) ?? "0") ?? 0
-        return phase - totalSeconds(id: id)
+        phaseSeconds(id: id) - totalSeconds(id: id)
     }
 
     static func cancelEndAlerts(id: String) {
